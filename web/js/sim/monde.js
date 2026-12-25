@@ -1,5 +1,5 @@
 // Le monde simulé : grille, salles, économie, objets, sauvegarde. Aucun rendu ici.
-import { T, F, TPS, SALLES, SALLE_PAR_ID, OR_PAR_CASE, CREATURES, MACHINES, SORTS, RECHERCHE, multPv, xpPour, nomAleatoire } from './data.js';
+import { T, F, TPS, SALLES, SALLE_PAR_ID, OR_PAR_CASE, CREATURES, MACHINES, MONUMENTS, SORTS, RECHERCHE, multPv, xpPour, nomAleatoire } from './data.js';
 import { Chemins } from './chemin.js';
 import { iaTick, blesser, soigner, lancerProjectiles, liberer } from './ia.js';
 import { larbinTick, libererTache } from './larbins.js';
@@ -8,6 +8,8 @@ import { rivalTick } from './rival.js';
 import { machinesTick } from './pieges.js';
 import { courrierTick } from './courrier.js';
 
+// monuments disponibles selon le dossier
+export const monumentsDe = cle => { const k = Object.keys(MONUMENTS), n = +String(cle).slice(1); return cle === 'bac' ? k : n < 2 ? [] : n < 4 ? k.slice(0, 2) : n < 6 ? k.slice(0, 3) : k; };
 export const V4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export class Monde {
@@ -22,7 +24,7 @@ export class Monde {
     this.limaces = new Float32Array(n);   // limaces par case de limacière
     this.compoDe = new Int16Array(n).fill(-1); this.compos = []; this.verSalles = 0; this.saleSalles = true;
     this.verTuiles = new Uint32Array(n); this.ver = 1;
-    this.portes = new Map(); this.pieges = new Map();
+    this.portes = new Map(); this.pieges = new Map(); this.monuments = new Map();
     this.ents = []; this.parId = new Map(); this.objets = []; this.projs = []; this.nuages = []; this.rochers = [];
     this.id = 1; this.t = 0; this.tick = 0; this.graine = graine >>> 0 || 1; this.evts = [];
     this.dj = [null, null, null, null]; this.main = []; this.entrees = []; this.gueules = []; this.resa = new Map();
@@ -112,7 +114,7 @@ export class Monde {
       if (this.type[i] !== T.EAU && this.type[i] !== T.LAVE) return false;
       return this.voisins4(i).some(j => this.proprio[j] === f && !this.solide(j));
     }
-    return this.type[i] === T.SOL && this.proprio[i] === f && !this.portes.has(i) && !this.pieges.has(i);
+    return this.type[i] === T.SOL && this.proprio[i] === f && !this.bloc[i] && !this.portes.has(i) && !this.pieges.has(i);
   }
   batir(f, cle, cases) {
     const s = SALLES[cle]; let n = 0, reste = [...cases], prog = true;
@@ -134,6 +136,7 @@ export class Monde {
     for (const i of cases) {
       if (f === F.JOUEUR && this.projet[i]) { this.oublier(i); n++; continue; }
       if (this.proprio[i] !== f) continue;
+      const mo = this.monuments.get(i); if (mo) { g += MONUMENTS[mo.cle].cout * .5; this.monuments.delete(i); this.bloc[i] = 0; this.touche(i); n++; continue; }
       const m = this.portes.get(i) || this.pieges.get(i);
       if (m) { g += MACHINES[m.cle].cout * .5; (this.portes.get(i) === m ? this.portes : this.pieges).delete(i); this.objets = this.objets.filter(o => o.plan !== i); this.touche(i); n++; continue; }
       const s = SALLE_PAR_ID[this.salle[i]]; if (!s || s.fixe) continue;
@@ -146,7 +149,7 @@ export class Monde {
   // ---------------------------------------------------------------- plans de salles (joueur)
   peutProjeter(cle, i) {
     const s = SALLES[cle]; if (s.fixe || cle === 'pont' || !this.dj[1].salles.includes(cle) || this.vu[i] && (this.salle[i] || this.type[i] === T.GEMME)) return false;
-    return this.marquable(i) || (this.type[i] === T.SOL && !this.portes.has(i) && !this.pieges.has(i));
+    return this.marquable(i) || (this.type[i] === T.SOL && !this.bloc[i] && !this.portes.has(i) && !this.pieges.has(i));
   }
   projeter(cle, cases) {
     let n = 0; for (const i of cases) { if (!this.peutProjeter(cle, i)) continue; this.projet[i] = SALLES[cle].id; if (this.solide(i) || !this.vu[i]) this.marquer(F.JOUEUR, i); n++; }
@@ -190,7 +193,7 @@ export class Monde {
   }
   // ---------------------------------------------------------------- pièges et portes
   peutPiege(f, cle, i) {
-    if (this.type[i] !== T.SOL || this.proprio[i] !== f || this.salle[i] || this.portes.has(i) || this.pieges.has(i)) return false;
+    if (this.type[i] !== T.SOL || this.proprio[i] !== f || this.salle[i] || this.bloc[i] || this.portes.has(i) || this.pieges.has(i)) return false;
     if (!MACHINES[cle].porte) return true;
     const w = this.w, h = this.solide(i - 1) && this.solide(i + 1), v = this.solide(i - w) && this.solide(i + w); return h !== v;
   }
@@ -199,6 +202,24 @@ export class Monde {
     if (!this.depenser(f, d.cout)) { this.emet('fauche', { f }); return false; }
     const m = { cle, f, i, etat: 'plan', prog: 0, cd: 0, porte: !!d.porte, secrete: !!d.secrete, pv: d.pv || 1, pvMax: d.pv || 1, verrou: false, axe: d.porte && this.solide(i - 1) ? 0 : 1, tirs: 0 };
     (d.porte ? this.portes : this.pieges).set(i, m); this.touche(i); this.emet('plan', { f, cle, i }); return true;
+  }
+  // ---------------------------------------------------------------- monuments
+  peutMonument(f, cle, i) { // jamais en travers du passage : les cases libres autour doivent rester reliées entre elles
+    if (this.type[i] !== T.SOL || this.proprio[i] !== f || this.salle[i] || this.bloc[i] || this.portes.has(i) || this.pieges.has(i)) return false;
+    const V = this.voisins4(i).filter(j => this.type[j] === T.SOL && !this.bloc[j] || this.salle[j] === 15); if (V.some(j => this.portes.has(j))) return false; if (V.length < 2) return true;
+    const reste = new Set(V.slice(1)); this.bloc[i] = 1; this.chemins.parcourir(V[0], { f, vol: false, perce: true, sait: true }, 16, j => { reste.delete(j); return !reste.size; }); this.bloc[i] = 0; return !reste.size;
+  }
+  eriger(f, cle, i) {
+    const d = this.dj[f]; if (!(d.monuments || []).includes(cle) || !this.peutMonument(f, cle, i)) return false; if (this.ents.some(c => c.etat !== 'main' && this.idx(c.x, c.y) === i) || this.objets.some(o => this.idx(o.x, o.y) === i)) return false;
+    if (!this.depenser(f, MONUMENTS[cle].cout)) { this.emet('fauche', { f }); return false; }
+    this.monuments.set(i, { i, cle, f }); this.bloc[i] = 1; this.projet[i] = 0; this.touche(i); if (f === F.JOUEUR) this.stats.monuments = (this.stats.monuments || 0) + 1; this.emet('monument', { f, cle, i }); return true;
+  }
+  monumentsSeconde() {
+    for (const o of this.monuments.values()) { const r = MONUMENTS[o.cle].rayon, x = this.cx(o.i), y = this.cy(o.i); let n = 0;
+      for (const c of this.ents) { if (c.prison || c.ko || c.etat === 'main' || Math.abs(c.x - x) > r || Math.hypot(c.x - x, c.y - y) > r) continue; const ami = c.f === o.f;
+        if (o.cle === 'totem') { if (!ami) { c.effets.effroi = 1.6; n++; } } else if (!ami) continue;
+        else if (o.cle === 'fontaine') { if (c.pv < c.pvMax) { c.pv = Math.min(c.pvMax, c.pv + 3 + c.pvMax * .01); n++; } } else if (c.k !== 'larbin' && c.humeur < 90) c.humeur += o.cle === 'statue' ? .6 : .25; }
+      if (n && this.tick % 20 === 0) this.emet('aura', { cle: o.cle, x, y }); }
   }
   // ---------------------------------------------------------------- main du joueur
   peutPrendre(c) { return this.main.length < 8 && !c.mort && c.etat !== 'main' && c.etat !== 'arrive' && c.k !== 'huissier' && ((c.f === F.JOUEUR && !c.ko) || c.prison === F.JOUEUR); }
@@ -339,7 +360,7 @@ export class Monde {
   }
   terminer(gagne) { if (!this.fini) { this.fini = gagne ? 'gagne' : 'perdu'; this.emet('fin', { gagne }); } }
   seconde() {
-    courrierTick(this); const L = this.niveau; if (!L) return;
+    courrierTick(this); this.monumentsSeconde(); const L = this.niveau; if (!L) return;
     if (L.objectifs?.length) { let tout = true; for (const o of L.objectifs) { const e = this.etatObjectif(o); if (e.ok && !o.fait) { o.fait = true; this.emet('objectif', { o }); } if (!o.fait) tout = false; } if (tout) this.terminer(true); }
     if (L.script) L.script(this);
   }
@@ -363,7 +384,7 @@ export class Monde {
     const b = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
     const o = { v: 1, w: this.w, h: this.h, g: this.graine, t: this.t, tick: this.tick, id: this.id, A: {} };
     for (const k of ['type', 'proprio', 'salle', 'sante', 'filon', 'marque', 'projet', 'vu', 'bloc', 'stock', 'limaces']) o.A[k] = b(this[k]);
-    o.ents = this.ents.map(c => { const r = { ...c }; delete r.chemin; delete r.tache; return r; }); o.objets = this.objets; o.portes = [...this.portes.values()]; o.pieges = [...this.pieges.values()];
+    o.ents = this.ents.map(c => { const r = { ...c }; delete r.chemin; delete r.tache; return r; }); o.objets = this.objets; o.portes = [...this.portes.values()]; o.pieges = [...this.pieges.values()]; o.monuments = [...this.monuments.values()];
     o.dj = this.dj; o.main = this.main; o.entrees = this.entrees; o.gueules = this.gueules; o.drap = this.drap; o.vagues = this.vagues; o.vaguesTotal = this.vaguesTotal; o.garnisonTotal = this.garnisonTotal; o.stats = this.stats; o.niveau = this.niveau?.cle; o.obj = this.niveau?.objectifs?.map(x => !!x.fait); o.opts = this.opts; o.infini = this.infini; o.diff = this.diff; o.courrier = this.courrier; o.coffrets = this.coffrets; return o;
   }
   static charger(o, niveau) {
@@ -371,7 +392,7 @@ export class Monde {
     for (const k in o.A) lire(o.A[k], m[k]); m.t = o.t; m.tick = o.tick; m.id = o.id; m.objets = o.objets || [];
     for (const c of o.ents) { c.tache = null; c.chemin = null; c.porteur = 0; if (c.etat === 'main') { c.etat = 'libre'; const d = o.dj[1].coeur; c.x = d.x + 1.9; c.y = d.y + 1.9; if (c.prison) { c.etat = 'prison'; } } else if (!['prison', 'ko', 'mission', 'garnison', 'fuit'].includes(c.etat)) c.etat = c.f === F.HEROS ? (c.garnison ? 'garnison' : 'mission') : 'libre'; c.lit = -1; m.ents.push(c); m.parId.set(c.id, c); }
     for (const x of m.objets) x.porteur = 0;
-    for (const p of o.portes) m.portes.set(p.i, p); for (const p of o.pieges) m.pieges.set(p.i, p);
+    for (const p of o.portes) m.portes.set(p.i, p); for (const p of o.pieges) m.pieges.set(p.i, p); for (const p of o.monuments || []) m.monuments.set(p.i, p); o.dj[1].monuments ||= niveau ? monumentsDe(niveau.cle) : [];
     Object.assign(m, { dj: o.dj, entrees: o.entrees, gueules: o.gueules, drap: o.drap, vagues: o.vagues, vaguesTotal: o.vaguesTotal, garnisonTotal: o.garnisonTotal, stats: o.stats, opts: o.opts, infini: o.infini, diff: o.diff || 1, courrier: o.courrier, coffrets: o.coffrets, main: [], niveau });
     niveau?.objectifs?.forEach((x, i) => { x.fait = o.obj?.[i]; }); m.recalculerSalles(); m.evts = []; m.ver = 2; m.verTuiles.fill(2); return m;
   }

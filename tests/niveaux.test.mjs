@@ -20,3 +20,10 @@ test('plan de salle : creusé, revendiqué puis bâti tout seul, et conservé pa
   assert.equal(m.cases(1, 'dortoir'), 9); assert.ok(!m.projet.some(v => v)); for (let k = 0; k < 900; k++) m.pas(); const c = m.salleDe(1, 'dortoir')[0]; assert.ok(c.prestige, 'murs ' + c.murs);
   const P = [L[0] + 3 * m.w, L[1] + 3 * m.w].filter(i => m.marquable(i)); m.projeter('dortoir', P); m.vendre(1, P); assert.ok(!m.projet.some(v => v) && P.every(i => !(m.marque[i] & 2)), 'vendre efface le plan');
 });
+
+test('monuments : posés, jamais en travers du passage, sauvegardés, vendus', () => {
+  const m = ouvrirBac({ graine: 21, taille: 44, or: 1, heros: 0, force: 18, depart: 1, bourse: 9000, rival: 0 }), h = m.dj[1].coeur, X = h.x | 0, Y = (h.y | 0) + 3, w = m.w; m.vu.fill(1);
+  const sol = (x, y) => { const i = (Y + y) * w + X + x; m.type[i] = 4; m.proprio[i] = 1; m.salle[i] = 0; return i; }; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) sol(x, y); const bout = sol(1, 3), fond = sol(1, 4);
+  assert.ok(!m.peutMonument(1, 'statue', bout), 'couloir'); assert.ok(m.peutMonument(1, 'statue', fond), 'cul-de-sac'); const c = Y * w + X + w + 1; assert.ok(m.eriger(1, 'statue', c)); assert.ok(!m.peutBatir(1, 'dortoir', c) && !m.eriger(1, 'totem', c));
+  const m2 = Monde.charger(JSON.parse(JSON.stringify(m.sauver())), retrouver(m.sauver())); assert.equal(m2.monuments.size, 1); assert.equal(m2.bloc[c], 1); for (let k = 0; k < 50; k++) m2.pas(); assert.equal(m2.vendre(1, [c]), 1); assert.equal(m2.bloc[c], 0);
+});

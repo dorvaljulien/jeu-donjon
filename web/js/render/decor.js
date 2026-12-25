@@ -6,7 +6,7 @@ import { matDecor } from './materiaux.js';
 import { Squelette } from './acteurs.js';
 const PI = Math.PI, H = PI / 2, ha = (i, k = 0) => { let n = Math.imul(i + 1 + k * 7919, 374761393); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967295; };
 // rayon de l'ombre de contact sous chaque meuble
-const OMBRE = { gemme: .5, torche: 0, champi: .2, ossements: .3, stalag: .3, lit: .56, nid: .5, mannequin: .3, pupitre: .4, etagere: .5, enclume: .32, fourneau: .55, ratelier: .4, brasero: .26, cage: .62, pilori: .24, fauteuil: .42, tombe: .46, table: .44, idole: .55, cloture: 0, portail: 0, banniere: 0, cible: 0, enchaine: .2, cierges: .26, roue: .42, tonneau: .28, sacs: .36 };
+const OMBRE = { gemme: .5, torche: 0, champi: .2, ossements: .3, stalag: .3, lit: .56, nid: .5, mannequin: .3, pupitre: .4, etagere: .5, enclume: .32, fourneau: .55, ratelier: .4, brasero: .26, cage: .62, pilori: .24, fauteuil: .42, tombe: .46, table: .44, idole: .55, cloture: 0, portail: 0, banniere: 0, cible: 0, enchaine: .2, cierges: .26, roue: .42, tonneau: .28, sacs: .36, m_brasero: .4, m_statue: .52, m_totem: .42, m_fontaine: .58 };
 // lumière d'ambiance propre à chaque salle
 const AMBIANCE = { 3: [1.15, .72, .18], 4: [.95, .42, .2], 5: [.45, .8, .22], 6: [1.15, .38, .16], 7: [.42, .45, 1.15], 8: [1.1, .5, .15], 9: [.6, .72, .85], 10: [.3, .62, .4], 11: [1.1, .3, .75], 12: [.3, .7, .48], 13: [.62, .28, 1.2], 14: [.45, .95, .5] };
 // 'banniere:2' : la même tenture, aux couleurs du rival (2) ou des héros (3)
@@ -65,6 +65,8 @@ export class Decor {
       let n = 0; for (const i of c.cases) { if (!vu(i) || n >= 8) continue; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (plein(i + a) && plein(i + b * w) && m.type[i + a] && m.type[i + b * w]) { const x = m.cx(i) + a * .36, y = m.cy(i) + b * .36; add('cierges', x, 0, y, ha(i) * 6, .8); fl(x, .36, y, .5, 1); lum(m.cx(i), m.cy(i), 3.2, [1.25, .85, .4], .55); n++; break; } }
     }
     for (const g of m.gueules) if (m.vu[m.idx(g.x, g.y)]) lum(g.x, g.y, 5.5, [1.3, .38, .22], .95);
+    for (const o of m.monuments.values()) { const x = m.cx(o.i), y = m.cy(o.i); if (!vu(o.i)) continue; add('m_' + o.cle, x, 0, y, 0, o.cle === 'totem' ? 1.15 : 1.08);
+      if (o.cle === 'brasero') { fl(x, .72, y, 2.1, o.f); fl(x + .1, .66, y + .06, 1.3, o.f); lum(x, y, 5.6, [1.5, .78, .3], 1.5); } else if (o.cle === 'fontaine') lum(x, y, 3.6, [1.3, .25, .3], .9); else if (o.cle === 'totem') lum(x, y, 3.4, [1.2, .35, .15], .8); else lum(x, y, 3.8, [1, .85, .6], .8); }
     for (const e of m.entrees) if (m.vu[m.idx(e.x, e.y)]) { add('portail', e.x, 0, e.y, 0, .8); lum(e.x, e.y, 5, [.5, .8, 1.3], .9); }
     this.ombres(); return this.sources;
   }

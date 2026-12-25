@@ -95,6 +95,14 @@ export const PORTES = {
 };
 for (const k in PIEGES) PIEGES[k].cle = k;
 for (const k in PORTES) { PORTES[k].cle = k; PORTES[k].porte = true; }
+// ---------------------------------------------------------------- MONUMENTS : posés d'un geste sur le sol nu, ils occupent leur case
+export const MONUMENTS = {
+  brasero: { nom: 'Brasero d’apparat', cout: 80, rayon: 2.6, desc: 'Éclaire large et réchauffe le moral de ceux qui passent. Ne pas s’asseoir dessus : le précédent occupant y est encore.' },
+  statue: { nom: 'Statue du Régisseur', cout: 250, rayon: 4.2, desc: 'Vos monstres alentour retrouvent le moral. On ne vous connaît qu’une main, le sculpteur a donc fait la main.' },
+  totem: { nom: 'Totem de crânes', cout: 300, rayon: 3.6, desc: 'Les ennemis proches frappent 20 % moins fort. Trois anciens visiteurs y donnent leur avis sur le séjour.' },
+  fontaine: { nom: 'Fontaine vermeille', cout: 350, rayon: 2.9, desc: 'Soigne vos troupes alentour. C’est de la soupe de betterave. Officiellement.' },
+};
+for (const k in MONUMENTS) MONUMENTS[k].cle = k;
 export const MACHINES = { ...PIEGES, ...PORTES };
 
 // ---------------------------------------------------------------- SORTS

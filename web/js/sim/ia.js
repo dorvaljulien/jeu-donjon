@@ -86,7 +86,7 @@ export function combat(m, c, dt) { // renvoie false quand le combat est terminé
     if (vitesse(m, c) > 0) {
       if (c.cds <= 0 && d.special && c.niv >= SPECIAUX[d.special].niv && special(m, c, e)) { c.cds = SPECIAUX[d.special].cd; c.coup = m.t; }
       else if (c.cd <= 0) {
-        c.cd = d.cad / (c.effets.hate > 0 ? 1.5 : 1) / (c.effets.cri > 0 ? 1.25 : 1); c.coup = m.t; const n = d.att * multAtt(c.niv) * (c.dur || 1) * (c.effets.cri > 0 ? 1.25 : 1) * (c.humeur > 85 ? 1.1 : 1);
+        c.cd = d.cad / (c.effets.hate > 0 ? 1.5 : 1) / (c.effets.cri > 0 ? 1.25 : 1); c.coup = m.t; const n = d.att * multAtt(c.niv) * (c.dur || 1) * (c.effets.cri > 0 ? 1.25 : 1) * (c.effets.effroi > 0 ? .8 : 1) * (c.humeur > 85 ? 1.1 : 1);
         if (d.proj) { m.projs.push({ id: m.id++, k: d.proj, x: c.x, y: c.y, cible: e.id, tx: e.x, ty: e.y, v: d.proj === 'carreau' ? 11 : 7.5, n, src: c.id, f: c.f }); m.emet('tir', { k: d.proj, x: c.x, y: c.y }); }
         else { m.emet('coup', { id: c.id, x: e.x, y: e.y, k: c.k }); blesser(m, e, n, c); if (d.special === 'drain') soigner(m, c, n * .3); }
         if (c.f === 1 || c.f === 2) m.gagnerXp(c, 2);

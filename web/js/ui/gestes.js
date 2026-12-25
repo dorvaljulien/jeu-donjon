@@ -1,5 +1,5 @@
 // Les doigts : glisser, pincer, toucher, appuyer longtemps, gifler, tracer un rectangle.
-import { T, F, SALLES, SORTS, MACHINES, PORTES, CREATURES } from '../sim/data.js';
+import { T, F, SALLES, SORTS, MACHINES, MONUMENTS, PORTES, CREATURES } from '../sim/data.js';
 const LONG = 380, SEUIL = 10;
 
 export class Gestes {
@@ -24,7 +24,7 @@ export class Gestes {
   }
   rect(t, i, cle, plan) { const j = this.j; let on = true; if (t === 'creuser') { const m = j.m; on = !(m.marque[i] & 2); } this.g = { t: 'rect', q: t, cle, i0: i, i1: i, on, plan }; this.apercu(); }
   bouge(e) {
-    const j = this.j, q = this.p.get(e.pointerId); if (j.mode !== 'jeu') return; if (!q) { if (e.pointerType === 'mouse') { const pt = j.S.point(e.clientX, e.clientY, true); if (pt && j.m.main.length) { const h = j.S.main; h.suivi = true; h.tx = pt.x; h.tz = pt.y; } if (j.outil && !this.g) { if (['piege', 'sort'].includes(j.outil.t)) this.viser(pt, { x: e.clientX, y: e.clientY }); } } return; }
+    const j = this.j, q = this.p.get(e.pointerId); if (j.mode !== 'jeu') return; if (!q) { if (e.pointerType === 'mouse') { const pt = j.S.point(e.clientX, e.clientY, true); if (pt && j.m.main.length) { const h = j.S.main; h.suivi = true; h.tx = pt.x; h.tz = pt.y; } if (j.outil && !this.g) { if (['piege', 'sort', 'monument'].includes(j.outil.t)) this.viser(pt, { x: e.clientX, y: e.clientY }); } } return; }
     const px = q.x, py = q.y; q.x = e.clientX; q.y = e.clientY; const g = this.g; if (!g) return;
     if (g.t === 'pince') { if (this.p.size < 2) return; const [a, b] = [...this.p.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; this.pan(g.x, g.y, x, y); if (d > 20) this.zoom(g.d / d); let da = an - g.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; g.da = (g.da || 0) + da; if (g.tw || Math.abs(g.da) > .2) { g.tw = 1; this.c.tyaw += da; } g.d = d; g.a = an; g.x = x; g.y = y; return; }
     if (g.t === 'tourne') { this.c.tyaw -= (q.x - px) * .008; return; }
@@ -54,7 +54,7 @@ export class Gestes {
     else if (g.q === 'salle') {
       const c = SALLES[g.cle].cout, or = m.orTotal(1); let ok = new Set(L.filter(i => m.peutBatir(1, g.cle, i))); if (g.cle === 'pont') { const file = [...ok], dans = new Set(L); while (file.length) for (const k of m.voisins4(file.pop())) if (dans.has(k) && !ok.has(k) && !m.salle[k] && (m.type[k] === T.EAU || m.type[k] === T.LAVE)) { ok.add(k); file.push(k); } }
       for (const i of L) if (ok.has(i) && g.cout + c <= or) { s.set(i, 2); g.n++; g.cout += c; g.ok.push(i); } else { s.set(i, 4); if (ok.has(i)) g.court = true; }
-    } else for (const i of L) { const r = m.salle[i], v = m.proprio[i] === 1 && (m.portes.has(i) || m.pieges.has(i) || (r > 2)) || m.projet[i]; if (v) { s.set(i, 8); g.n++; g.ok.push(i); } }
+    } else for (const i of L) { const r = m.salle[i], v = m.proprio[i] === 1 && (m.portes.has(i) || m.pieges.has(i) || m.monuments.has(i) || (r > 2)) || m.projet[i]; if (v) { s.set(i, 8); g.n++; g.ok.push(i); } }
     this.j.sel = s; this.mesure();
   }
   mesure() { const g = this.g, p = g.px || [...this.p.values()][0]; if (!g || !p) return; const t = g.q === 'creuser' ? `${g.on ? 'Creuser' : 'Annuler'} ${g.n}` : g.q === 'salle' ? `${g.plan ? 'Plan ' : ''}${g.l} × ${g.h} · ${g.cout} or` : `Vendre ${g.n}`; this.j.H.mesure(t, p.x, p.y, !g.n); }
@@ -66,6 +66,7 @@ export class Gestes {
   }
   viser(pt, p) {
     const j = this.j, o = j.outil, m = j.m; if (!pt) { j.sel = null; j.H.mesure(null); return; } const s = new Map(); let ok;
+    if (o.t === 'monument') { ok = m.peutMonument(1, o.cle, pt.i); const r = MONUMENTS[o.cle].rayon; for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const k = pt.i + y * m.w + x; if (ok && k >= 0 && k < m.n && Math.hypot(x, y) <= r && !m.solide(k)) s.set(k, 8); } s.set(pt.i, ok ? 2 : 4); j.sel = s; j.H.mesure(ok ? MONUMENTS[o.cle].cout + ' or' : m.type[pt.i] === T.SOL && m.proprio[pt.i] === 1 && !m.salle[pt.i] ? 'Gênerait le passage' : 'Sur votre sol nu', p.x, p.y, !ok); return; }
     if (o.t === 'piege') { ok = m.peutPiege(1, o.cle, pt.i); s.set(pt.i, ok ? 2 : 4); const r = MACHINES[o.cle].rayon; if (ok && r > 1.4) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const k = pt.i + y * m.w + x; if ((x || y) && k >= 0 && k < m.n && Math.hypot(x, y) <= r + .2 && !m.solide(k)) s.set(k, 8); } }
     else { ok = m.peutLancer(1, o.cle, pt.x, pt.y) && m.dj[1].braise >= m.coutSort(1, o.cle); const r = SORTS[o.cle].rayon || .1; for (let y = Math.floor(pt.y - r); y <= pt.y + r; y++) for (let x = Math.floor(pt.x - r); x <= pt.x + r; x++) if (m.dans(x, y) && (Math.hypot(x + .5 - pt.x, y + .5 - pt.y) <= r + .1 || y * m.w + x === pt.i)) { const k = y * m.w + x; if (!m.solide(k) || o.cle === 'oeil') s.set(k, ok ? 2 : 4); } }
     j.sel = s; j.H.mesure(ok ? (o.t === 'piege' ? MACHINES[o.cle].cout + ' or' : m.coutSort(1, o.cle) + ' braise') : o.t === 'piege' && PORTES[o.cle] ? 'Entre deux murs' : 'Pas ici', p.x, p.y, !ok);
