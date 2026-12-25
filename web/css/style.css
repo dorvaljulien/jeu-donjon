@@ -101,6 +101,9 @@ b { font-weight: 700; }
 .tete { display: flex; align-items: center; gap: 12px; flex: none; } .tete h2 { font-size: 34px; color: #ffdb9c; flex: 1; } .rond { width: 44px; height: 40px; display: grid; place-items: center; flex: none; } .rond .ic { font-size: 17px; }
 .dossiers { display: flex; gap: 12px; overflow-x: auto; flex: 1; min-height: 224px; align-items: stretch; padding: 4px 2px 8px; touch-action: pan-x; scrollbar-width: none; }
 .dossier { flex: none; width: 232px; max-height: 330px; padding: 14px 14px 12px; background: linear-gradient(160deg, #efdcb1, #d3b57d); color: var(--encre); border-radius: 3px 12px 4px 5px; text-align: left; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 4px 12px rgba(0, 0, 0, .5); touch-action: pan-x; }
+.photo { display: block; background: #1c120c url(../assets/dossiers.webp) 0 0 / 500% 200% no-repeat; border-radius: 2px 9px 3px 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); }
+.dossier .photo { flex: none; margin: -6px -6px 2px; aspect-ratio: 464 / 220; } .dossier.clos .photo { filter: grayscale(1) brightness(.35); }
+.bref.photographie { max-width: 780px; } .bref.photographie .photo { width: 300px; aspect-ratio: 464 / 220; justify-self: end; grid-column: 2; grid-row: 1 / span 3; rotate: 1.5deg; border: 5px solid #ead7ad; box-shadow: 0 6px 18px rgba(0, 0, 0, .6); } .bref.photographie > :not(.photo) { grid-column: 1 / -1; } .bref.photographie > .lieu, .bref.photographie > h2, .bref.photographie > h2 + p { grid-column: 1; }
 .dossier h3 { font-size: 24px; line-height: .98; } .dossier small { color: #6e5033; font-size: 13px; } .dossier p { font-size: 13.5px; line-height: 1.22; flex: 1; overflow: hidden; } .dossier .bas { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
 .dossier.clos { background: linear-gradient(160deg, #57483a, #3a2e25); color: #a99578; } .dossier.clos small { color: #94806a; }
 .etoiles { display: inline-flex; gap: 1px; color: rgba(60, 30, 10, .24); } .etoiles .ic { font-size: 19px; } .etoiles .oui { color: #c9481a; }
@@ -130,3 +133,5 @@ input[type=range] { width: 100%; height: 32px; accent-color: var(--braise); } in
 @media (min-width: 1100px) and (min-height: 600px) { #plan { width: 168px; height: 168px; } #plateau { left: calc(var(--hg) + 176px); } #tenue { left: calc(var(--hg) + 176px); } .carte { width: 86px; height: 80px; font-size: 13px; } .carte .ic { font-size: 44px; } #dock button { width: 72px; height: 60px; font-size: 13.500px; } #plateau { right: calc(var(--hd) + 80px); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 560px) { .tete { flex-wrap: wrap; } .tete h2 { min-width: 60%; } .tete .rond { order: -1; margin-left: auto; } .tete h2 { order: -2; min-width: 0; } }
+@media (max-height: 365px) { .dossier .photo { aspect-ratio: 464 / 175; } .bref { gap: 6px; } .bref h2 { font-size: 32px; } .bref p { font-size: 15px; line-height: 1.28; } .bref.photographie .photo { width: 240px; } }
+@media (max-width: 600px) { .bref.photographie .photo { display: none; } }

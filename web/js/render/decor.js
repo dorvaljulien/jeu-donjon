@@ -32,12 +32,12 @@ export class Decor {
       if (t === T.EAU && s !== 15) { if ((ax + ay * 2) % 5 === 0) lum(x, y, 3.2, [.12, .4, .5], .45); continue; }
       if (plein(i)) continue;
       const mur = []; for (const [dx, dz, a] of [[0, -1, 0], [1, 0, -H], [0, 1, PI], [-1, 0, H]]) { const j = i + dx + dz * w; if (plein(j) && vu(j)) mur.push([dx, dz, a, m.proprio[j] === f && f > 0]); }
-      const porte = m.portes.has(i), pave = (ax + ay) % 2 === 0;
-      if (f && !porte) for (const [dx, dz, a, r] of mur) if (r && (dx ? ay : ax) % 4 === 1 && !(s === 1 || s === 2) && ha(i, 5) < .93) { add('torche', x + dx * .47, .52, y + dz * .47, a, 1.15); lum(x + dx * .3, y + dz * .3, 3.9, COUL[f], 1.55); fl(x + dx * .33, .83, y + dz * .33, 1, f); break; }
+      let pris = 0; const porte = m.portes.has(i), pave = (ax + ay) % 2 === 0;
+      if (f && !porte) for (const [dx, dz, a, r] of mur) if (r && (dx ? ay : ax) % 4 === 1 && !(s === 1 || s === 2) && ha(i, 5) < .93) { add('torche', x + dx * .47, .52, y + dz * .47, a, 1.15); lum(x + dx * .3, y + dz * .3, 3.9, COUL[f], 1.55); fl(x + dx * .33, .83, y + dz * .33, 1, f); pris = 1; break; }
       if (!f && !s) { const h = ha(i, 1); if (h < .045) { add('champi', x + ha(i, 2) * .5 - .25, 0, y + ha(i, 3) * .5 - .25, h * 90, .9); lum(x, y, 2.6, [.15, .75, .85], .55); } else if (h < .075) add('ossements', x + .1, .02, y, h * 200, .8); else if (h < .15 && mur.length) add('stalag', x + mur[0][0] * .3, -.03, y + mur[0][1] * .3, h * 99, .7 + ha(i, 4) * .6); continue; }
       const dos = mur[0], acc = (nom, d, e = 1) => add(nom, x + dos[0] * d, 0, y + dos[1] * d, dos[2], e); // accroche au mur
-      if (f && dos && !porte && (!s || s === 1) && (dos[0] ? ay : ax) % 4 === 3 && dos[3] && ha(i, 6) < .6) add(f === 1 ? 'banniere' : 'banniere:' + f, x + dos[0] * .47, 0, y + dos[1] * .47, dos[2], 1, 0, 0, 1);
-      if (f === F.HEROS && !s && !porte && mur.length && !m.pieges.has(i)) { // les places fortes des héros sont meublées, le long des murs
+      if (f && dos && !porte && (!s || s === 1) && (dos[0] ? ay : ax) % 4 === 3 && dos[3] && ha(i, 6) < .6) pris = add(f === 1 ? 'banniere' : 'banniere:' + f, x + dos[0] * .47, 0, y + dos[1] * .47, dos[2], 1, 0, 0, 1);
+      if (f === F.HEROS && !s && !porte && !pris && mur.length && !m.pieges.has(i)) { // les places fortes des héros sont meublées, le long des murs
         const h = ha(i, 11), d = mur[0], pose = (n, k, e) => add(n, x + d[0] * k, 0, y + d[1] * k, d[2], e), col = [0, 1, w, -w, -1].slice(1).some(k => m.portes.has(i + k));
         if (!col) { if (h < .13) pose('ratelier', .36, .9); else if (h < .22) pose('tonneau', .22, .95); else if (h < .29) pose('etagere', .36, .92); else if (h < .35) pose('cible', .46, 1); else if (h < .43) { add('brasero', x + d[0] * .2, 0, y + d[1] * .2, 0, .9); fl(x + d[0] * .2, .58, y + d[1] * .2, 1.2, 3); lum(x, y, 3.6, COUL[3], .8); } else if (h < .48) pose('sacs', .2, .85); }
       }
