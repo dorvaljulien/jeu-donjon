@@ -15,7 +15,7 @@ export const COMMUN = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform float temps, expo, vacille; uniform sampler2D lumi, brume; uniform vec2 taille; uniform vec4 lpos[${NLUM}]; uniform vec3 lcol[${NLUM}]; uniform vec3 oeil;
 float voile(vec2 p){ return texture(brume, p/taille).r; }
-vec3 carte(vec2 p){ vec3 l=texture(lumi, p/taille).rgb; return l*l*2.3; }
+vec3 carte(vec2 p){ vec3 l=texture(lumi, p/taille).rgb; return l*l*2.05; }
 vec3 eclairer(vec3 alb, vec3 N, vec3 P, vec3 ech, float brill, float emi){
   vec2 q=ech.xz; vec3 L0=carte(q); const float e=.42; vec3 k=vec3(.35,.5,.15);
   float gx=dot(carte(q+vec2(e,0.))-carte(q-vec2(e,0.)),k), gz=dot(carte(q+vec2(0.,e))-carte(q-vec2(0.,e)),k); float m=dot(L0,k)+.05;
@@ -25,7 +25,7 @@ vec3 eclairer(vec3 alb, vec3 N, vec3 P, vec3 ech, float brill, float emi){
   for(int i=0;i<${NLUM};i++){ vec3 D=lpos[i].xyz-P; float r=lpos[i].w, a=max(0.,1.-dot(D,D)/(r*r)); if(a>0.){ D=normalize(D); float n=max(dot(N,D)*.8+.2,0.); c+=lcol[i]*a*a*(alb*n+brill*.5*pow(max(dot(N,normalize(D+V)),0.),22.)); } }
   c+=alb*emi*2.1; return c;
 }
-vec3 sortie(vec3 c, float v){ c*=mix(.0,1.,smoothstep(.0,.9,v)); float g=dot(c,vec3(.3,.6,.1)); c=mix(vec3(g)*vec3(.62,.72,1.05)*.55,c,smoothstep(.45,.95,v)); c*=expo; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2)); }
+vec3 sortie(vec3 c, float v){ c*=mix(.0,1.,smoothstep(.0,.9,v)); float g=dot(c,vec3(.3,.6,.1)); c=mix(mix(vec3(g)*vec3(.62,.72,1.05),c,.35)*.5,c,smoothstep(.45,.95,v)); c*=expo; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2)); }
 `;
 const commun = o => ({ ...U, ...o });
 
@@ -51,7 +51,7 @@ export function matTerrain() {
     vec3 ech=P+Nw*vec3(.34,0.,.34); c=eclairer(al*mix(.25,1.,ao),Nn,P,ech,brill*ao,em);
     ivec2 ti=ivec2(floor(P.xz-Nw.xz*.3)); int mk=int(texelFetch(marq,clamp(ti,ivec2(0),ivec2(taille)-1),0).r*255.+.5);
     if(mk>0 && (N.y>.4||mk%2==1)){ vec2 f=fract(P.xz); if(N.y<.4) f=vec2(fract(P.x*abs(N.z)+P.z*abs(N.x)),fract(P.y*.999)); float b=max(abs(f.x-.5),abs(f.y-.5)), bord=smoothstep(.39,.43,b); 
-      if(mk%2==1){ float ray=smoothstep(.35,.5,abs(fract((P.x+P.z+P.y)*2.5-temps*.45)-.5)); vec3 g=vec3(1.,.62,.16); c=mix(c,c*1.3+g*.20,.6)+g*(bord*.85+ray*.10)*(.75+.25*sin(temps*4.)); v=max(v,.8); }
+      if(mk%2==1){ float ray=smoothstep(.35,.5,abs(fract((P.x+P.z+P.y)*2.5-temps*.45)-.5)); vec3 g=vec3(1.,.62,.16); c=mix(c,c*1.2+g*.10,.6)+g*(bord*.6+ray*.07)*(.75+.25*sin(temps*4.)); v=max(v,.8); }
       if((mk/2)%2==1) { c+=vec3(.12,.9,.25)*(.10+bord*.75); v=max(v,.85);} if((mk/4)%2==1) { c+=vec3(1.,.10,.05)*(.12+bord*.75); v=max(v,.85);} if((mk/8)%2==1) { c+=vec3(1.,.75,.3)*(.05+bord*.6); v=max(v,.85);} }
     sortieC=vec4(sortie(c,v),1.);
   }` });
@@ -77,7 +77,7 @@ export function matActeur(palette) {
   ${COMMUN} in vec3 P, Nw, C; in float em; flat in vec4 fx; out vec4 s;
   float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
   void main(){ if(fx.y>0. && h(floor(gl_FragCoord.xy*.5))<fx.y) discard; vec3 N=normalize(Nw), V=normalize(oeil-P); vec3 al=C; if(fx.z>.5&&fx.z<1.5) al=mix(al,vec3(.55,.85,1.),.65); if(fx.z>1.5) al=mix(al,vec3(dot(al,vec3(.33))),.7)*.8;
-    vec3 c=eclairer(al,N,P,vec3(P.x,0.,P.z),.22,em); float rim=pow(1.-max(dot(N,V),0.),3.); c+=rim*(carte(P.xz)*.55+vec3(.02,.02,.04))*(al+.15); c=mix(c,fx.w>.5?vec3(.2,1.6,.4):vec3(1.7,.5,.3),fx.x*.7); s=vec4(sortie(c,max(voile(P.xz),.0)),1.); }` });
+    vec3 c=eclairer(al,N,P,vec3(P.x,0.,P.z),.22,em); float rim=pow(1.-max(dot(N,V),0.),3.); c+=rim*(carte(P.xz)*.55+vec3(.02,.02,.04))*(al+.15); c=c*(1.+fx.x*.8)+(fx.w>.5?vec3(.05,.5,.12):vec3(.45,.09,.04))*fx.x*(.35+al); s=vec4(sortie(c,max(voile(P.xz),.0)),1.); }` });
 }
 export function texturesTableau(imgs, taille) { // découpe les planches 6 colonnes en tableau de textures
   return imgs.map((im, q) => {
