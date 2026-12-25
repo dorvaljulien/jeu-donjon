@@ -10,6 +10,7 @@ export class Scene {
   constructor(canvas, opts = {}) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: opts.aa !== false, powerPreference: 'high-performance' }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.setClearColor(0x000000); this.s = new THREE.Scene(); this.s.matrixAutoUpdate = false; this.cam = new THREE.PerspectiveCamera(38, 1, .5, 60); this.c = { x: 10, y: 10, d: 11, yaw: 0, tx: 10, ty: 10, td: 11, tyaw: 0 }; this.secousse = 0; this.t = 0; this.lum = []; this.main = { x: 0, y: 3, z: 0, tx: 0, tz: 0, mode: 'cache', t: 9, a: 0 }; this.ray = new THREE.Raycaster(); this.v2 = new THREE.Vector2(); this.v3 = new THREE.Vector3(); this.morts = []; this.scale = opts.scale || 1; this.bulles = []; this.plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   }
+  anisotropie(n) { for (const u of [U.sols, U.reliefs]) if (u.value && u.value.anisotropy !== n) { u.value.anisotropy = n; u.value.needsUpdate = true; } }
   taille(w, h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 52 : 38; this.cam.updateProjectionMatrix(); }
   charger(m) {
     this.m = m; const garde = new Set([U.sols.value, U.reliefs.value]), jeter = v => { if (v?.isTexture && !garde.has(v)) { garde.add(v); v.dispose(); } }; for (const u of Object.values(U)) jeter(u.value); for (const o of [...this.s.children]) { this.s.remove(o); o.traverse?.(q => { for (const x of [q.material].flat()) if (x?.uniforms) { for (const k in x.uniforms) jeter(x.uniforms[k].value); x.dispose(); } if (q.isMesh && q.geometry && !Object.values(MODELES).some(M => M.geo === q.geometry)) q.geometry.dispose(); }); }
@@ -116,7 +117,7 @@ export class Scene {
   }
   majLumieres(dt, t) {
     const c = this.c, P = U.lpos.value, L = U.lcol.value; for (let i = this.lum.length - 1; i >= 0; i--) { const l = this.lum[i]; l.t += dt; if (l.t > l.d) this.lum.splice(i, 1); } const h = this.main; P[0].set(lerp(c.x, h.x, h.a), 2.1, lerp(c.y, h.z, h.a), 6.5); L[0].set(.42, .33, .25); const co = this.m.dj[1]?.coeur; if (co) { const f = .8 + Math.sin(t * 9) * .08 + Math.sin(t * 23) * .06; P[1].set(co.x, .9, co.y + 2.1, 4.5); L[1].set(1.5 * f, .62 * f, .16 * f); }
-    const l = this.lum.sort((a, b) => b.d - b.t - a.d + a.t); for (let i = 2; i < NLUM; i++) { const x = l[i - 2]; if (x) { const f = 1 - x.t / x.d; P[i].set(x.x, x.y, x.z, x.r); L[i].set(x.col[0] * f, x.col[1] * f, x.col[2] * f); } else P[i].set(0, -99, 0, 1); }
+    const vr = (this.vueR || 12) + 4, l = this.lum.filter(l => Math.abs(l.x - c.x) < vr && Math.abs(l.z - c.y) < vr).sort((a, b) => b.d - b.t - a.d + a.t); U.nl.value = 2 + Math.min(this.qualite === .5 ? 1 : NLUM - 2, l.length); for (let i = 2; i < NLUM; i++) { const x = l[i - 2]; if (x) { const f = 1 - x.t / x.d; P[i].set(x.x, x.y, x.z, x.r); L[i].set(x.col[0] * f, x.col[1] * f, x.col[2] * f); } else P[i].set(0, -99, 0, 1); }
   }
   mode(c, v) {
     const m = this.m; if (c.prison) return c.porteur ? 'tire' : m.salle[m.idx(c.x, c.y)] === 11 ? 'ri' : 'prison'; if (c.ko) return 'ko'; if (c.effets.peur > 0) return 'peur'; if (c.effets.etourdi > 0) return 'etourdi'; if (v.cri > 0) return 'cri'; const bouge = v.v > .25, coup = m.t - (c.coup ?? -99);

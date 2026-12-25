@@ -311,10 +311,12 @@ export class Monde {
   popMax(f) { return this.dj[f].popMax; }
   recruter(f, g) {
     const d = this.dj[f], pop = this.monstres(f), lits = this.cases(f, 'dortoir'), dorm = pop.filter(c => c.k !== 'osselet').length;
-    if (pop.length >= d.popMax) { if (f === 1 && !this.drap.popMax) { this.drap.popMax = 1; this.emet('complet', {}); } return; }
+    const voulu = f === F.JOUEUR && this.niveau?.objectifs?.find(o => o.type === 'pop' && o.k && !o.fait && CREATURES[o.k].attire && Object.entries(CREATURES[o.k].attire).every(([s, n]) => this.cases(f, s) >= n))?.k; // un objectif d'embauche passe avant tout, même effectif complet
+    if (pop.length >= d.popMax && !voulu) { if (f === 1 && !this.drap.popMax) { this.drap.popMax = 1; this.emet('complet', {}); } return; }
     if (dorm >= lits) { if (f === 1 && this.t - (d.avisLit || -99) > 60) { d.avisLit = this.t; this.emet('manqueLits', {}); } return; }
     const cand = []; let tot = 0; const permis = this.niveau?.creatures;
     for (const k in CREATURES) { const c = CREATURES[k]; if (!c.attire || (permis && !permis.includes(k))) continue; if (!Object.entries(c.attire).every(([s, n]) => this.cases(f, s) >= n)) continue; const deja = pop.filter(p => p.k === k).length, p = c.poids / (1 + deja * .7); cand.push([k, p]); tot += p; }
+    if (voulu) { cand.length = 0; cand.push([voulu, 1]); tot = 1; }
     if (!cand.length) return; let r = this.rng() * tot, k = cand[0][0]; for (const [kk, p] of cand) { r -= p; if (r <= 0) { k = kk; break; } }
     const c = this.creer(k, f, g.x, g.y); c.etat = 'arrive'; c.t = 1.4; this.emet('recrue', { f, id: c.id, k, x: g.x, y: g.y, neuf: f === 1 && !this.drap['vu_' + k] }); if (f === 1) this.drap['vu_' + k] = 1;
   }

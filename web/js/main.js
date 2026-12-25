@@ -26,7 +26,7 @@ class Jeu {
     nuage.ouvrir((k, v, date) => this.recevoir(k, v, date)); this.X.chargement(.9); await new Promise(r => setTimeout(r, 30)); this.titre(); requestAnimationFrame(t => this.boucle(t));
   }
   taille() { const w = innerWidth, h = innerHeight; if (w && h) this.S.taille(w, h); }
-  appliquerReglages() { const R = this.reglages; this.A.regler('sons', R.sons); this.A.regler('musique', R.musique); const q = [this.auto, .55, .8, 1][R.qualite]; if (this.S && this.S.scale !== q) { this.S.scale = q; this.S.qualite = q < .6 ? .5 : 1; if (this.S.effets) this.S.effets.qualite = this.S.qualite; this.taille(); } stock.ecrire('malfosse-reglages', R); }
+  appliquerReglages() { const R = this.reglages; this.A.regler('sons', R.sons); this.A.regler('musique', R.musique); const q = [this.auto, .55, .8, 1][R.qualite]; if (this.S && this.S.scale !== q) { this.S.scale = q; this.S.qualite = q < .6 ? .5 : 1; this.S.anisotropie?.(q < .6 ? 1 : 4); if (this.S.effets) this.S.effets.qualite = this.S.qualite; this.taille(); } stock.ecrire('malfosse-reglages', R); }
   vibrer(n) { if (this.reglages.vibre) try { navigator.vibrate?.(n); } catch { } }
   pleinEcran() { if (navigator.userAgent.includes('Malfosse/')) return; const e = document.documentElement; try { const p = document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.({ navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape')).catch(() => { }); } catch { } }
   // ---------------------------------------------------------------- parties

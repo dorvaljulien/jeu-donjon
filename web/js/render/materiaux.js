@@ -9,11 +9,11 @@ export const NLUM = 6;
 export const U = { // uniformes partagés par tous les matériaux
   temps: { value: 0 }, lumi: { value: bl() }, brume: { value: bl() }, marq: { value: bl() }, taille: { value: new THREE.Vector2(1, 1) },
   lpos: { value: Array.from({ length: NLUM }, () => new THREE.Vector4(0, -99, 0, 1)) }, lcol: { value: Array.from({ length: NLUM }, () => new THREE.Vector3()) },
-  oeil: { value: new THREE.Vector3() }, expo: { value: 1.0 }, sols: { value: null }, reliefs: { value: null }, vacille: { value: 1 }, couleur: { value: new THREE.Vector3(1, .75, .35) }, teintes: { value: Array.from({ length: 16 }, () => new THREE.Vector3(.5, .4, .35)) },
+  oeil: { value: new THREE.Vector3() }, expo: { value: 1.0 }, sols: { value: null }, reliefs: { value: null }, vacille: { value: 1 }, nl: { value: 0 }, couleur: { value: new THREE.Vector3(1, .75, .35) }, teintes: { value: Array.from({ length: 16 }, () => new THREE.Vector3(.5, .4, .35)) },
 };
 export const COMMUN = /* glsl */`
 precision highp float; precision highp sampler2DArray;
-uniform float temps, expo, vacille; uniform sampler2D lumi, brume; uniform vec2 taille; uniform vec4 lpos[${NLUM}]; uniform vec3 lcol[${NLUM}]; uniform vec3 oeil;
+uniform float temps, expo, vacille; uniform sampler2D lumi, brume; uniform vec2 taille; uniform vec4 lpos[${NLUM}]; uniform vec3 lcol[${NLUM}]; uniform vec3 oeil; uniform int nl;
 float voile(vec2 p){ return texture(brume, p/taille).r; }
 vec3 carte(vec2 p){ vec3 l=texture(lumi, p/taille).rgb; return l*l*2.05; }
 vec3 eclairer(vec3 alb, vec3 N, vec3 P, vec3 ech, float brill, float emi){
@@ -22,7 +22,7 @@ vec3 eclairer(vec3 alb, vec3 N, vec3 P, vec3 ech, float brill, float emi){
   vec3 Ld=normalize(vec3(gx/m*1.6,.85,gz/m*1.6)); float d=dot(N,Ld)*.5+.5; vec3 V=normalize(oeil-P);
   vec3 c=alb*L0*(d*d*1.55); vec3 h=normalize(Ld+V); c+=L0*brill*pow(max(dot(N,h),0.),22.)*.55;
   c+=alb*mix(vec3(.030,.024,.045),vec3(.075,.082,.135),N.y*.5+.5);
-  for(int i=0;i<${NLUM};i++){ vec3 D=lpos[i].xyz-P; float r=lpos[i].w, a=max(0.,1.-dot(D,D)/(r*r)); if(a>0.){ D=normalize(D); float n=max(dot(N,D)*.8+.2,0.); c+=lcol[i]*a*a*(alb*n+brill*.5*pow(max(dot(N,normalize(D+V)),0.),22.)); } }
+  for(int i=0;i<nl;i++){ vec3 D=lpos[i].xyz-P; float r=lpos[i].w, a=max(0.,1.-dot(D,D)/(r*r)); if(a>0.){ D=normalize(D); float n=max(dot(N,D)*.8+.2,0.); c+=lcol[i]*a*a*(alb*n+brill*.5*pow(max(dot(N,normalize(D+V)),0.),22.)); } }
   c+=alb*emi*2.1; return c;
 }
 vec3 sortie(vec3 c, float v){ c*=mix(.0,1.,smoothstep(.0,.9,v)); float g=dot(c,vec3(.3,.6,.1)); c=mix(mix(vec3(g)*vec3(.62,.72,1.05),c,.35)*.5,c,smoothstep(.45,.95,v)); c*=expo; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); return pow(clamp(c,0.,1.),vec3(1./2.2)); }
@@ -51,8 +51,10 @@ export function matTerrain() {
     if(couche==27.){ float o=smoothstep(.25,.5,al.r-al.b*1.5); em+=o*(1.1+.5*sin(temps*2.1+P.x*3.+P.z*5.)); }
     if(couche==7.||couche==24.||couche==25.) al*=.86; if(couche==23.) al*=.62; if(couche==1.) al*=1.05; if(piece>.5&&N.y>.7) al*=.86;
     if(couche==24.) { float o=smoothstep(.12,.3,al.r-al.b*1.6); al=mix(al,couleur*couleur*(.35+al.r),o*.7); em+=o*.25; }
+    ivec2 ti=ivec2(floor(P.xz-Nw.xz*.3)); int mk=int(texelFetch(marq,clamp(ti,ivec2(0),ivec2(taille)-1),0).r*255.+.5);
+    if(v<=.2&&mk==0){ sortieC=vec4(sortie(al*vec3(.125,.108,.15)*(.55+.45*Nn.y+.5*Nn.x)*(.75+.5*br(P.xz*.45)),1.),1.); return; } // terre inconnue : devinée, jamais éclairée
     vec3 ech=P+Nw*vec3(.34,0.,.34); c=eclairer(al*mix(.25,1.,ao),Nn,P,ech,brill*ao,em);
-    if(couche<5.&&couche!=3.) c+=al*vec3(.055,.05,.07); ivec2 ti=ivec2(floor(P.xz-Nw.xz*.3)); int mk=int(texelFetch(marq,clamp(ti,ivec2(0),ivec2(taille)-1),0).r*255.+.5);
+    if(couche<5.&&couche!=3.) c+=al*vec3(.055,.05,.07);
     int pl=mk/16; mk=mk%16;
     if(pl>0){ vec2 f=fract(P.xz), g2=abs(f-.5); bool ht=N.y>.4; vec3 tc=mix(vec3(.30,.62,1.),teintes[pl]*1.3,.25); float por=(pl==5||pl==6||pl==12||pl==13)?.5:1.; vec3 fu=texture(sols,vec3(P.xz*por,float(pl+5))).rgb; fu*=fu; float li=ht?smoothstep(.022,.0,min(abs(fract(P.x*2.)-.5),abs(fract(P.z*2.)-.5)))*.16:0., b=0.; // plan d'architecte : quadrillage et contour à la couleur de la salle
       if(ht) for(int k=0;k<4;k++){ ivec2 d=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1); int o=int(texelFetch(marq,clamp(ti+d,ivec2(0),ivec2(taille)-1),0).r*255.+.5)/16; if(o!=pl) b=max(b,smoothstep(.40,.44,dot(f-.5,vec2(d)))); }
@@ -60,7 +62,7 @@ export function matTerrain() {
     if(mk>0 && (N.y>.4||mk%2==1)){ vec2 f=fract(P.xz); if(N.y<.4) f=vec2(fract(P.x*abs(N.z)+P.z*abs(N.x)),fract(P.y*.999)); float b=max(abs(f.x-.5),abs(f.y-.5)), bord=smoothstep(.39,.43,b); 
       if(mk%2==1&&pl==0){ float ray=smoothstep(.35,.5,abs(fract((P.x+P.z+P.y)*2.5-temps*.45)-.5)); vec3 g=vec3(1.,.62,.16); c=mix(c,c*1.2+g*.10,.6)+g*(bord*.6+ray*.07)*(.75+.25*sin(temps*4.)); v=max(v,.8); }
       if((mk/2)%2==1) { c+=vec3(.12,.9,.25)*(.10+bord*.75); v=max(v,.85);} if((mk/4)%2==1) { c+=vec3(1.,.10,.05)*(.12+bord*.75); v=max(v,.85);} if((mk/8)%2==1) { c+=vec3(1.,.75,.3)*(.05+bord*.6); v=max(v,.85);} }
-    float inc=1.-smoothstep(.2,.8,v); vec3 f=sortie(c,v); if(inc>0.) f=mix(f,sortie(al*vec3(.125,.108,.15)*(.55+.45*Nn.y+.5*Nn.x)*(.75+.5*br(P.xz*.45)),1.),inc); // terre inconnue : devinée, jamais éclairée
+    float inc=1.-smoothstep(.2,.8,v); vec3 f=sortie(c,v); if(inc>0.) f=mix(f,sortie(al*vec3(.125,.108,.15)*(.55+.45*Nn.y+.5*Nn.x)*(.75+.5*br(P.xz*.45)),1.),inc);
     sortieC=vec4(f,1.);
   }` });
 }
