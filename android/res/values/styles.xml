@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="suie">#0c0807</color>
+    <color name="fond_icone">#3a1408</color>
+    <style name="Jeu" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/suie</item>
+        <item name="android:navigationBarColor">@color/suie</item>
+    </style>
+</resources>

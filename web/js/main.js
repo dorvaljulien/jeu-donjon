@@ -27,7 +27,7 @@ class Jeu {
   taille() { const w = innerWidth, h = innerHeight; if (w && h) this.S.taille(w, h); }
   appliquerReglages() { const R = this.reglages; this.A.regler('sons', R.sons); this.A.regler('musique', R.musique); const q = [this.auto, .55, .8, 1][R.qualite]; if (this.S && this.S.scale !== q) { this.S.scale = q; this.S.qualite = R.qualite === 1 ? .5 : 1; if (this.S.effets) this.S.effets.qualite = this.S.qualite; this.taille(); } stock.ecrire('malfosse-reglages', R); }
   vibrer(n) { if (this.reglages.vibre) try { navigator.vibrate?.(n); } catch { } }
-  pleinEcran() { const e = document.documentElement; try { const p = document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.({ navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape')).catch(() => { }); } catch { } }
+  pleinEcran() { if (navigator.userAgent.includes('Malfosse/')) return; const e = document.documentElement; try { const p = document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.({ navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape')).catch(() => { }); } catch { } }
   // ---------------------------------------------------------------- parties
   titre(muet) {
     this.mode = 'titre'; this.H.montrer(false); this.outil = null; this.sel = null; this.G = new Greffier(); if (!this.decorTitre) { const m = ouvrirBac({ graine: 5, taille: 44, or: 1.8, heros: 60, force: 9, depart: 1, bourse: 5000, rival: 0 }); initRival(m, {}, 1); m.niveau = null; for (let i = 0; i < 2600; i++) { m.pas(); m.evts.length = 0; } this.decorTitre = m; }
@@ -64,6 +64,9 @@ class Jeu {
     H.avis(`${S.nom}, ${n} case${n > 1 ? 's' : ''}, efficacité ${Math.round(s.eff * 100)} %. ${s.type === 3 ? `${s.cases.reduce((a, k) => a + m.stock[k], 0)} pièces rangées sur ${n * OR_PAR_CASE}.` : s.eff < 1 ? 'Entourez-la de murs renforcés pour qu’on y travaille mieux.' : 'Une pièce bien close, un plaisir.'}`);
   }
   clavier(k) { if (this.mode !== 'jeu') return; const H = this.H, o = { 1: 'creuser', 2: 'salles', 3: 'pieges', 4: 'sorts', 5: 'monstres' }[k]; if (o) H.ouvrir(o); if (k === ' ') this.pauser(!this.pause); if (k === 'Escape') { if (this.X.ouvert) this.X.retourJeu(); else if (H.onglet) H.fermer(); else this.X.pause(); } }
+  retour() { // bouton retour d'Android ; faux : l'application peut passer en arrière-plan
+    const X = this.X, x = X.e.querySelector('[data-a=x]'); if (x) { x.click(); return true; } if (this.mode !== 'jeu' || this.m.fini) return false; const H = this.H; if (H.suivie) H.fermerFiche(); else if (H.onglet) H.fermer(); else X.pause(); return true;
+  }
   poser(pt) { const m = this.m, o = this.outil; if (o.t === 'piege') { if (!m.peutPiege(1, o.cle, pt.i)) { this.A.jouer('non'); this.S.geste('non', pt.x, pt.y); } else if (m.planifier(1, o.cle, pt.i)) { this.S.geste('pointe', pt.x, pt.y); if (!m.cases(1, 'atelier')) this.H.avis('Commande passée. Il ne manque qu’un Atelier, et un Ferrailleur dedans.'); } } else m.lancer(1, o.cle, pt.x, pt.y); }
   // ---------------------------------------------------------------- événements
   evenements() {
