@@ -4,6 +4,12 @@ import { chargerModeles } from './render/modeles.js'; import { texturesTableau, 
 import { Audio, sonPour } from './audio.js'; import { Greffier } from './ui/greffier.js'; import { Hud } from './ui/hud.js'; import { Ecrans } from './ui/ecrans.js'; import { Gestes } from './ui/gestes.js';
 
 const memoire = {}; const stock = { lire(k) { try { return JSON.parse(localStorage.getItem(k)) ?? memoire[k] ?? null; } catch { return memoire[k] ?? null; } }, ecrire(k, v) { memoire[k] = v; try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
+// Copie des progrès hors du navigateur, quand la page est ouverte dans Claude ; sans effet ailleurs.
+const nuage = {
+  doc: {}, att: {},
+  async ouvrir(vu) { try { const c = window.claude; if (!c?.use) return; const [db, us] = await Promise.all([c.use('db'), c.use('user')]), id = await us?.id?.(); if (!db || !id) return; for (const k of ['progres', 'partie']) this.doc[k] = db.doc(`data/users/${id}/${k}`); for (const k of ['progres', 'partie']) { const s = await this.doc[k].get(); if (s.exists) vu(k, JSON.parse(s.data().json), s.data().date || 0); } this.pret = true; } catch (e) { console.warn('sauvegarde en ligne indisponible', e); } },
+  ecrire(k, v) { if (!this.pret || this.occupe?.[k]) { this.att[k] = v; return; } this.occupe = { ...this.occupe, [k]: 1 }; const j = JSON.stringify(v); (j.length > 700000 ? Promise.resolve() : this.doc[k].set({ json: j, date: Date.now() })).catch(e => console.warn(e)).finally(() => { this.occupe[k] = 0; if (k in this.att) { const w = this.att[k]; delete this.att[k]; this.ecrire(k, w); } }); }
+};
 const image = u => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error(u)); i.src = u; });
 
 class Jeu {
@@ -12,11 +18,11 @@ class Jeu {
   }
   async demarrer() {
     this.X.chargement(.02); try {
-      this.S = new Scene(this.cv, { aa: (devicePixelRatio || 1) < 2.5 }); const TOT = 2e6; const [, a, b] = await Promise.all([chargerModeles('assets/modeles.bin', n => this.X.chargement(Math.min(.75, .05 + n / TOT * .7))), image('assets/sols.webp'), image('assets/reliefs.webp'), image('assets/icones.webp')]); this.X.chargement(.82); const [s, r] = texturesTableau([a, b], 384); U.sols.value = s; U.reliefs.value = r;
+      this.S = new Scene(this.cv, { aa: (devicePixelRatio || 1) < 2.5 }); const TOT = 2.65e6; const [, a, b] = await Promise.all([chargerModeles('assets/modeles.json', n => this.X.chargement(Math.min(.75, .05 + n / TOT * .7))), image('assets/sols.webp'), image('assets/reliefs.webp'), image('assets/icones.webp')]); this.X.chargement(.82); const [s, r] = texturesTableau([a, b], 384); U.sols.value = s; U.reliefs.value = r;
     } catch (e) { console.error(e); this.X.erreur(this.S ? 'Le chargement a échoué. La connexion a dû tomber dans un trou.' : 'Votre navigateur refuse la 3D (WebGL 2). Essayez avec Chrome à jour.'); return; }
     this.H = new Hud(this); this.D = new Gestes(this, this.cv); this.appliquerReglages(); this.taille(); addEventListener('resize', () => this.taille()); this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.sauver(); this.X.erreur('La carte graphique a rendu l’âme. Votre partie est sauvée.'); this.mode = 'mort'; });
     for (const t of ['visibilitychange', 'pagehide']) document.addEventListener(t, () => { if (document.hidden) { this.sauver(); this.A.pause(true); } else { this.A.pause(false); this.der = 0; } }); addEventListener('pagehide', () => this.sauver());
-    this.X.chargement(.9); await new Promise(r => setTimeout(r, 30)); this.titre(); requestAnimationFrame(t => this.boucle(t));
+    nuage.ouvrir((k, v, date) => this.recevoir(k, v, date)); this.X.chargement(.9); await new Promise(r => setTimeout(r, 30)); this.titre(); requestAnimationFrame(t => this.boucle(t));
   }
   taille() { const w = innerWidth, h = innerHeight; if (w && h) this.S.taille(w, h); }
   appliquerReglages() { const R = this.reglages; this.A.regler('sons', R.sons); this.A.regler('musique', R.musique); const q = [this.auto, .55, .8, 1][R.qualite]; if (this.S && this.S.scale !== q) { this.S.scale = q; this.S.qualite = R.qualite === 1 ? .5 : 1; if (this.S.effets) this.S.effets.qualite = this.S.qualite; this.taille(); } stock.ecrire('malfosse-reglages', R); }
@@ -30,14 +36,19 @@ class Jeu {
   lancer(m, cam) { this.m = m; this.G = new Greffier(); this.S.c.tyaw = this.S.c.yaw = 0; this.S.c.d = 17; this.S.c.td = 10.5; this.S.charger(m); if (cam) { Object.assign(this.S.c, { x: cam[0], y: cam[1], tx: cam[0], ty: cam[1], td: cam[2] || 10.5 }); } this.mode = 'jeu'; this.pause = this.gele = false; this.acc = 0; this.finT = 0; this.suivi = 0; this.outil = null; this.sel = null; this.X.vide(); this.H.montrer(true); this.pauser(false); this.nSauve = 20; this.A.demarrer(); if (!document.fullscreenElement && !this.plein && matchMedia('(pointer: coarse)').matches) { this.plein = 1; this.pleinEcran(); } }
   mission(k) { this.lancer(ouvrirNiveau(k, [.7, 1, 1.35][this.reglages.diff])); }
   bac(o) { this.lancer(ouvrirBac(o)); }
-  recommencer() { const m = this.m; stock.ecrire('malfosse-partie', null); m.niveau.cle === 'bac' ? this.bac(m.opts) : this.mission(m.niveau.cle); }
+  recommencer() { const m = this.m; this.garder(null); m.niveau.cle === 'bac' ? this.bac(m.opts) : this.mission(m.niveau.cle); }
   partie() { const s = stock.lire('malfosse-partie'); return s?.m?.v === 1 ? s : null; }
-  continuer() { const s = this.partie(); if (!s) return this.X.titre(); try { const o = JSON.parse(JSON.stringify(s.m)); this.lancer(Monde.charger(o, retrouver(o)), s.c); } catch (e) { console.error(e); stock.ecrire('malfosse-partie', null); this.titre(); } }
-  sauver() { if (this.mode !== 'jeu' || this.m.fini) return; const c = this.S.c; try { stock.ecrire('malfosse-partie', { nom: this.m.niveau.nom, c: [c.tx, c.ty, c.td], m: this.m.sauver() }); } catch (e) { console.error(e); } }
+  continuer() { const s = this.partie(); if (!s) return this.X.titre(); try { const o = JSON.parse(JSON.stringify(s.m)); this.lancer(Monde.charger(o, retrouver(o)), s.c); } catch (e) { console.error(e); this.garder(null); this.titre(); } }
+  recevoir(k, v, date) {
+    if (k === 'progres') { for (const c in v) { const a = this.progres[c], b = v[c]; this.progres[c] = { e: Math.max(a?.e || 0, b.e), t: Math.min(a?.t || 1e9, b.t) }; } stock.ecrire('malfosse-progres', this.progres); } else { const l = stock.lire('malfosse-partie'), dl = stock.lire('malfosse-date') || 0; if (this.mode === 'jeu' || dl >= date) return; stock.ecrire('malfosse-partie', v); }
+    if (this.mode === 'titre' && this.X.e.querySelector('.titre')) this.X.titre();
+  }
+  garder(p, loin) { stock.ecrire('malfosse-partie', p); stock.ecrire('malfosse-date', Date.now()); if (loin || p === null) nuage.ecrire('partie', p); }
+  sauver(loin = true) { if (this.mode !== 'jeu' || this.m.fini) return; const c = this.S.c; try { this.nAuto = (this.nAuto || 0) + 1; this.garder({ nom: this.m.niveau.nom, c: [c.tx, c.ty, c.td], m: this.m.sauver() }, loin || this.nAuto % 5 === 0); } catch (e) { console.error(e); } }
   quitter() { this.sauver(); this.titre(); }
   suspendre() { this.gele = true; } reprendre() { this.gele = false; this.der = 0; }
   pauser(p) { this.pause = p; this.H.r.querySelector('[data-a=pause]').classList.toggle('on', p); }
-  finir() { const m = this.m, g = m.fini === 'gagne'; let e = 0; if (g && m.niveau.par) { e = 1 + ((m.drap.minCoeur ?? 1) >= .7 ? 1 : 0) + (m.t <= m.niveau.par ? 1 : 0); const P = this.progres, a = P[m.niveau.cle]; P[m.niveau.cle] = { e: Math.max(e, a?.e || 0), t: Math.min(m.t, a?.t || 1e9) }; stock.ecrire('malfosse-progres', P); } stock.ecrire('malfosse-partie', null); this.gele = true; this.H.montrer(false); this.X.fin(g, e); this.A.jouer(g ? 'gagne' : 'fini'); }
+  finir() { const m = this.m, g = m.fini === 'gagne'; let e = 0; if (g && m.niveau.par) { e = 1 + ((m.drap.minCoeur ?? 1) >= .7 ? 1 : 0) + (m.t <= m.niveau.par ? 1 : 0); const P = this.progres, a = P[m.niveau.cle]; P[m.niveau.cle] = { e: Math.max(e, a?.e || 0), t: Math.min(m.t, a?.t || 1e9) }; stock.ecrire('malfosse-progres', P); nuage.ecrire('progres', P); } this.garder(null); this.gele = true; this.H.montrer(false); this.X.fin(g, e); this.A.jouer(g ? 'gagne' : 'fini'); }
   // ---------------------------------------------------------------- actions tactiles
   toucher(pt, c, q) {
     const m = this.m, H = this.H; if (this.H.suivie && !c) H.fermerFiche();
@@ -71,7 +82,7 @@ class Jeu {
     const m = this.m, S = this.S, titre = this.mode === 'titre'; if (titre && this.X.e.firstChild?.className.includes('titre') === false) { this.voilee = (this.voilee || 0) + 1; if (this.voilee % 3) return; }
     if (!this.pause && !this.gele && !m.fini) { this.acc += dt * (titre ? 1 : this.vitesse); let n = 0; while (this.acc >= 1 / TPS) { this.acc -= 1 / TPS; if (n++ < 5) m.pas(); } } else if (m.fini) this.acc = 0; this.evenements();
     if (titre) this.balade(dt); else { this.D.image(dt); const co = m.dj[1].coeur, q = co.pv / co.max; if (q < (m.drap.minCoeur ?? 1)) m.drap.minCoeur = q; if (this.suivi) { const c = m.parId.get(this.suivi); if (c && c.etat !== 'main') { S.c.tx = c.vx ?? c.x; S.c.ty = c.vy ?? c.y; } else this.suivi = 0; }
-      this.tm = (this.tm || 0) - dt; if (this.tm <= 0) { this.tm = .2; this.H.maj(); const b = m.ents.some(c => c.f === 3 && !c.garnison && !c.prison && !c.ko) || m.ents.some(c => c.f === 1 && c.etat === 'combat'); this.A.tension += ((b ? 1 : 0) - this.A.tension) * .06; } this.nSauve -= dt; if (this.nSauve < 0 && !this.D.g) { this.nSauve = 25; this.sauver(); } if (this.finT > 0) { this.finT -= dt; if (this.finT <= 0) { this.finir(); return; } } }
+      this.tm = (this.tm || 0) - dt; if (this.tm <= 0) { this.tm = .2; this.H.maj(); const b = m.ents.some(c => c.f === 3 && !c.garnison && !c.prison && !c.ko) || m.ents.some(c => c.f === 1 && c.etat === 'combat'); this.A.tension += ((b ? 1 : 0) - this.A.tension) * .06; } this.nSauve -= dt; if (this.nSauve < 0 && !this.D.g) { this.nSauve = 25; this.sauver(false); } if (this.finT > 0) { this.finT -= dt; if (this.finT <= 0) { this.finir(); return; } } }
     this.A.musique(); S.image(this.gele || this.pause ? Math.min(dt, .02) * .25 : dt, Math.min(1, this.acc * TPS), this.sel); if (!titre) { this.H.majBulles(dt); if (this.gele || this.pause) { S.c.x = S.c.tx; S.c.y = S.c.ty; S.c.d = S.c.td; S.c.yaw = S.c.tyaw; } }
   }
   balade(dt) { const c = this.S.c, m = this.m; this.cam0 -= dt; const v = this.cible && m.parId.get(this.cible); if (this.cam0 <= 0 || !v) { this.cam0 = 11; const l = m.ents.filter(e => e.f === 1 && !e.prison && e.etat !== 'main'), b = l.filter(e => e.etat === 'combat'); const e = (b.length ? b : l)[Math.floor(Math.random() * (b.length || l.length))]; this.cible = e?.id; } if (v) { c.tx += (v.x - 1.5 - c.tx) * dt * .5; c.ty += (v.y - c.ty) * dt * .5; } c.tyaw = Math.sin(performance.now() / 21000) * .5; c.td = 7.6; }
