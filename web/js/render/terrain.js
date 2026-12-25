@@ -50,9 +50,10 @@ export class Terrain {
     const sp = SP[c], G = lis ? [0, 1] : [0, .33, .67, 1], R = lis ? [0, .12, 1] : [0, .3, .62, .87, 1], n = G.length - 1, r = R.length - 1; // le long du mur, orienté pour que la face regarde dehors
     this.grille(B, n, r, (a, b) => {
       const k = dx + dz > 0 ? (dx ? 1 - G[a] : G[a]) : (dx ? G[a] : 1 - G[a]), h = 1 - R[b], gx = dx ? x + (dx > 0 ? 1 : 0) : x + k, gz = dz ? y + (dz > 0 ? 1 : 0) : y + k; let X = gx, Z = gz, Y = h, ny = 0, nx = dx, nz = dz; const u = (dx ? gz * -dx : gx * dz) * sp;
-      if (b === 0) { const p = this.dessus(gx, gz); X = p.x; Y = p.y; Z = p.z; ny = .7; } else if (!lis) { const co = k < .01 || k > .99, q = h3(gx * 1.3, h, gz * 1.7) * .16 * (co ? .5 : 1) * (h > 0 ? 1 : .4) - (h > .5 ? .02 : -.03); X += dx * q; Z += dz * q; nx += dx ? 0 : h3(gx, h, gz) * .5; nz += dz ? 0 : h3(gx, h, gz) * .5; ny = h > .7 ? .3 : 0; if (co) { X += dz ? h3(gz, h + 4, gx) * .06 : 0; Z += dx ? h3(gz, h + 4, gx) * .06 : 0; } }
+      if (b === 0) { const p = this.dessus(gx, gz); X = p.x; Y = p.y; Z = p.z; ny = .7; } else if (!lis) { const co = k < .01 || k > .99, q = h3(gx * 1.3, h, gz * 1.7) * .16 * (co ? .5 : 1) * (h > 0 ? 1 : .4) - (h > .5 ? .02 : -.03); nx += dx ? 0 : h3(gx, h, gz) * .5; nz += dz ? 0 : h3(gx, h, gz) * .5; ny = h > .7 ? .3 : 0; if (!co) { X += dx * q; Z += dz * q; } else if (!this.coinLisse(gx, gz)) { const f = h > 0 ? .1 : .04; X += h3(gx, h, gz) * f; Z += h3(gz, h + 4, gx) * f; } }
       this.s(B, X, Y, Z, nx, ny, nz, u, (1 - Y) * sp, c, Math.min(1, .38 + h * .9), piece);
     });
   }
+  coinLisse(gx, gz) { const x = Math.round(gx), z = Math.round(gz); return this.lisse(x, z) || this.lisse(x - 1, z) || this.lisse(x, z - 1) || this.lisse(x - 1, z - 1); } // au coin d'une case, le décalage ne dépend que du lieu : les deux faces se rejoignent sans fente
   berge(B, x, y, dx, dz, c) { this.grille(B, 1, 1, (a, b) => { const k = dx + dz > 0 ? (dx ? a : 1 - a) : (dx ? 1 - a : a), X = dx ? x + (dx > 0 ? 1 : 0) : x + k, Z = dz ? y + (dz > 0 ? 1 : 0) : y + k; this.s(B, X, b ? -.3 : .0, Z, -dx, .2, -dz, (X + Z) * .5, b * .15, c, b ? .35 : .8); }); }
 }

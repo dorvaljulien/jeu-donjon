@@ -23,7 +23,14 @@ test('plan de salle : creusé, revendiqué puis bâti tout seul, et conservé pa
 
 test('monuments : posés, jamais en travers du passage, sauvegardés, vendus', () => {
   const m = ouvrirBac({ graine: 21, taille: 44, or: 1, heros: 0, force: 18, depart: 1, bourse: 9000, rival: 0 }), h = m.dj[1].coeur, X = h.x | 0, Y = (h.y | 0) + 3, w = m.w; m.vu.fill(1);
-  const sol = (x, y) => { const i = (Y + y) * w + X + x; m.type[i] = 4; m.proprio[i] = 1; m.salle[i] = 0; return i; }; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) sol(x, y); const bout = sol(1, 3), fond = sol(1, 4);
+  const sol = (x, y) => { const i = (Y + y) * w + X + x; m.type[i] = 4; m.proprio[i] = 1; m.salle[i] = 0; return i; }; for (let y = 3; y < 7; y++) for (let x = -2; x < 5; x++) m.type[(Y + y) * w + X + x] = 1; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) sol(x, y); const bout = sol(1, 3), fond = sol(1, 4);
   assert.ok(!m.peutMonument(1, 'statue', bout), 'couloir'); assert.ok(m.peutMonument(1, 'statue', fond), 'cul-de-sac'); const c = Y * w + X + w + 1; assert.ok(m.eriger(1, 'statue', c)); assert.ok(!m.peutBatir(1, 'dortoir', c) && !m.eriger(1, 'totem', c));
   const m2 = Monde.charger(JSON.parse(JSON.stringify(m.sauver())), retrouver(m.sauver())); assert.equal(m2.monuments.size, 1); assert.equal(m2.bloc[c], 1); for (let k = 0; k < 50; k++) m2.pas(); assert.equal(m2.vendre(1, [c]), 1); assert.equal(m2.bloc[c], 0);
+});
+
+test('salles oubliées : enfouies, découvertes une fois, à qui les revendique', () => {
+  let n = 0; for (let g = 1; g < 9; g++) { const m = ouvrirBac({ graine: g, taille: 44, or: 1, heros: 0, force: 18, depart: 1, bourse: 5000, rival: 0 }); n += m.vestiges.length; for (const v of m.vestiges) { assert.equal(m.proprio[v.i], 0); assert.ok(m.salle[v.i] > 2); }
+    const v = m.vestiges[0]; if (!v) continue; m.reveler(m.cx(v.i), m.cy(v.i), 2); for (let k = 0; k < 30; k++) m.pas(); assert.equal(m.evts.filter(e => e.t === 'vestige').length, 1); const c = m.compo(v.i); for (const i of c.cases) m.proprio[i] = 1; m.recalculerSalles(); assert.ok(m.cases(1, v.cle) >= 7);
+    const m2 = Monde.charger(JSON.parse(JSON.stringify(m.sauver())), retrouver(m.sauver())); for (let k = 0; k < 30; k++) m2.pas(); assert.equal(m2.evts.filter(e => e.t === 'vestige').length, 0); }
+  assert.ok(n >= 12, 'assez de vestiges : ' + n);
 });

@@ -1,5 +1,5 @@
 // Coffrets scellés cachés dans la roche, et courrier de la Chancellerie : des choix, des conséquences, aucune excuse.
-import { F } from './data.js'; import { poserOr } from './ia.js';
+import { F, T, SALLES } from './data.js'; import { poserOr } from './ia.js';
 const J = m => m.dj[1], gens = m => m.monstres(1), or = (m, n) => { if (n > 0) poserOr(m, J(m).coeur.x + 1.95, J(m).coeur.y + 1.95, m.crediter(1, n)); else m.depenser(1, Math.min(m.orTotal(1), -n)); }, moral = (m, n, f) => { for (const c of gens(m)) if (!f || f(c)) c.humeur = Math.max(0, Math.min(100, c.humeur + n)); }, pres = (m, k, n, niv = 1) => { const h = J(m).coeur; for (let i = 0; i < n; i++) { const c = m.creer(k, 1, h.x + (i % 2 ? 1.95 : -1.95), h.y + 1.8 - (i >> 1) * .8, niv); m.emet('recrue', { f: 1, id: c.id, k, x: c.x, y: c.y }); } }, retard = (m, s) => { if (m.vagues[0]) { m.vagues[0].t += s; m.vagues[0].annonce = 0; } }, un = (m, f) => { const l = gens(m).filter(f || (() => true)); return l[Math.floor(m.rng() * l.length)]; };
 
 export const COFFRETS = {
@@ -19,6 +19,18 @@ export function cacher(m, n, liste) { // petites poches closes, loin du cœur, u
     m.poser(i, 4); poses.push([x, y]); m.objets.push({ id: m.id++, type: 'coffret', cle: K[Math.floor(m.rng() * K.length)], x: x + .5, y: y + .5, porteur: 0 }); m.coffrets = (m.coffrets || 0) + 1;
   }
 }
+// Vestiges : des salles d'un Régisseur précédent, closes sous terre ; elles sont à qui les revendique
+export function ensevelir(m, n, types) {
+  const h = J(m).coeur; m.vestiges = []; for (let e = 0; e < 900 && m.vestiges.length < n; e++) {
+    const l = 3 + Math.floor(m.rng() * 2), H = 3, x = 4 + Math.floor(m.rng() * (m.w - 8 - l)), y = 4 + Math.floor(m.rng() * (m.h - 8 - H)), cx = x + l / 2, cy = y + H / 2; if (Math.hypot(cx - h.x, cy - h.y) < 9 || m.vestiges.some(v => Math.hypot(m.cx(v.i) - cx, m.cy(v.i) - cy) < 10)) continue;
+    let ok = true; for (let b = -1; b <= H && ok; b++) for (let a = -1; a <= l; a++) if (m.type[(y + b) * m.w + x + a] !== T.TERRE || m.proprio[(y + b) * m.w + x + a]) ok = false; if (!ok) continue;
+    const libres = types.filter(t => !m.vestiges.some(v => v.cle === t)), cle = libres[Math.floor(m.rng() * libres.length)]; if (!cle) return; const trou = Math.floor(m.rng() * l * H);
+    for (let k = 0; k < l * H; k++) { const i = (y + (k / l | 0)) * m.w + x + k % l; m.poser(i, T.SOL); if (k === trou && k !== (l * H >> 1)) continue; m.salle[i] = SALLES[cle].id; if (cle === 'coffre') m.stock[i] = 60 + Math.floor(m.rng() * 120); if (cle === 'limaciere') m.limaces[i] = 1.9; }
+    m.vestiges.push({ i: (y + 1) * m.w + x + (l >> 1), cle, vu: 0 });
+  }
+  m.saleSalles = true;
+}
+export function vestigesTick(m) { for (const v of m.vestiges || []) if (!v.vu && m.vu[v.i] === 2) { v.vu = 1; m.stats.vestiges = (m.stats.vestiges || 0) + 1; m.emet('vestige', { cle: v.cle, i: v.i }); } }
 export function ouvrirCoffret(m, o) { const i = m.idx(o.x, o.y); if (m.proprio[i] !== F.JOUEUR) return null; const c = COFFRETS[o.cle]; m.objets.splice(m.objets.indexOf(o), 1); m.stats.coffrets = (m.stats.coffrets || 0) + 1; c.effet(m); m.emet('coffret', { x: o.x, y: o.y, cle: o.cle }); return c; }
 
 // ---------------------------------------------------------------- courrier : [réponse, conséquence racontée, effet]
