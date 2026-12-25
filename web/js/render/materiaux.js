@@ -79,7 +79,7 @@ export function matDecor(o = {}) {
 }
 // Créatures : os lus dans une palette commune (une ligne par créature)
 export const NOS = 21, LP = NOS * 3 + 1;
-export function matActeur(palette) {
+export function matActeur(palette, clair) { // clair : la main se voit même au-dessus de l'inconnu
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: commun({ ech: { value: 1 }, palette: { value: palette } }), vertexShader: /* glsl */`
   precision highp sampler2D; uniform float ech; uniform sampler2D palette; in vec4 color; in vec4 skinIndex; in vec4 skinWeight; in float ligne; out vec3 P, Nw, C; out float em; flat out vec4 fx;
   void main(){ int l=int(ligne+.5); vec4 a=vec4(0.),b=vec4(0.),c=vec4(0.); for(int i=0;i<4;i++){ float w=skinWeight[i]; if(w<.004) continue; int k=int(skinIndex[i]+.5)*3; a+=w*texelFetch(palette,ivec2(k,l),0); b+=w*texelFetch(palette,ivec2(k+1,l),0); c+=w*texelFetch(palette,ivec2(k+2,l),0); }
@@ -87,7 +87,7 @@ export function matActeur(palette) {
   ${COMMUN} in vec3 P, Nw, C; in float em; flat in vec4 fx; out vec4 s;
   float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
   void main(){ if(fx.y>0. && h(floor(gl_FragCoord.xy*.5))<fx.y) discard; vec3 N=normalize(Nw), V=normalize(oeil-P); vec3 al=C; if(fx.z>.5&&fx.z<1.5) al=mix(al,vec3(.55,.85,1.),.65); if(fx.z>1.5) al=mix(al,vec3(dot(al,vec3(.33))),.7)*.8;
-    vec3 c=eclairer(al,N,P,vec3(P.x,0.,P.z),.22,em); float rim=pow(1.-max(dot(N,V),0.),3.); c+=rim*(carte(P.xz)*.55+vec3(.02,.02,.04))*(al+.15); c=c*(1.+fx.x*.8)+(fx.w>.5?vec3(.05,.5,.12):vec3(.45,.09,.04))*fx.x*(.35+al); s=vec4(sortie(c,max(voile(P.xz),.0)),1.); }` });
+    vec3 c=eclairer(al,N,P,vec3(P.x,0.,P.z),.22,em); float rim=pow(1.-max(dot(N,V),0.),3.); c+=rim*(carte(P.xz)*.55+vec3(.02,.02,.04))*(al+.15); c=c*(1.+fx.x*.8)+(fx.w>.5?vec3(.05,.5,.12):vec3(.45,.09,.04))*fx.x*(.35+al); ${clair ? 'c+=al*vec3(.16,.13,.12);' : ''} s=vec4(sortie(c,${clair ? '1.' : 'voile(P.xz)'}),1.); }` });
 }
 export function texturesTableau(imgs, taille) { // découpe les planches 6 colonnes en tableau de textures
   return imgs.map((im, q) => {
