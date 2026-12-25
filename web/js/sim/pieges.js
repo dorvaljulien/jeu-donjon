@@ -5,7 +5,7 @@ import { hostile, blesser, alerter, dist, pousser } from './ia.js';
 export function machinesTick(m, dt) {
   for (const p of m.pieges.values()) {
     if (p.etat !== 'pret') continue; if (p.cd > 0) { p.cd -= dt; continue; }
-    const d = PIEGES[p.cle], x = m.cx(p.i), y = m.cy(p.i), moi = { f: p.f, x, y }; let e = null, bd = d.rayon;
+    const d = PIEGES[p.cle], x = m.cx(p.i), y = m.cy(p.i), moi = { f: p.f, x, y }; let e = null, bd = d.seuil || d.rayon;
     for (const c of m.ents) { if (!hostile(moi, c) || (c.k === 'pyrelle' && p.cle === 'pics')) continue; const D = dist(c, moi); if (D < bd && (D < 1 || m.chemins.vue(x, y, c.x, c.y))) { bd = D; e = c; } }
     if (!e) continue;
     p.cd = d.cd; p.tirs++; p.coup = m.t; const src = { f: p.f }, zone = (r, fn) => { for (const c of [...m.ents]) if (hostile(moi, c) && dist(c, moi) <= r) fn(c); };

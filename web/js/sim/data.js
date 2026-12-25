@@ -40,9 +40,9 @@ export const CREATURES = {
     attire: { archives: 4, limaciere: 1 }, poids: 4, special: 'soin', desc: 'A lu tous les livres, y compris ceux qui mordent. Crache de l’encre quand on l’interrompt.' },
   ferrailleur: { nom: 'Ferrailleur', role: 'Artisan', pv: 190, att: 13, cad: 1.4, por: 1, arm: .2, vit: 1.4, taille: .95, solde: 45, travail: ['atelier', 'cogne'],
     attire: { atelier: 4, limaciere: 1 }, poids: 4, special: 'etourdit', desc: 'Un marteau, des bras, aucune norme de sécurité.' },
-  goinfre: { nom: 'Goinfre', role: 'Rempart', pv: 340, att: 17, cad: 1.7, por: 1.1, arm: .2, vit: 1.1, taille: 1.15, solde: 60, travail: ['cogne', 'garde'], appetit: 3,
+  goinfre: { nom: 'Goinfre', role: 'Rempart', pv: 340, att: 16, cad: 1.7, por: 1.1, arm: .2, vit: 1.1, taille: 1.15, solde: 60, travail: ['cogne', 'garde'], appetit: 3,
     attire: { limaciere: 9, dortoir: 6 }, poids: 2, special: 'gaz', desc: 'Il bloque le couloir, au sens propre. Au sens sale aussi.' },
-  filandiere: { nom: 'Filandière', role: 'Embusquée', pv: 160, att: 15, cad: 1.2, por: 1.2, arm: .1, vit: 2.3, taille: .9, solde: 50, travail: ['garde', 'cogne'],
+  filandiere: { nom: 'Filandière', role: 'Embusquée', pv: 170, att: 18, cad: 1.2, por: 1.2, arm: .1, vit: 2.3, taille: .9, solde: 50, travail: ['garde', 'cogne'],
     attire: { garde: 4, dortoir: 4 }, poids: 3, special: 'toile', desc: 'Huit pattes, huit yeux, aucune patience. Tricote des écharpes pour ses victimes.' },
   tentaclerc: { nom: 'Tentaclerc', role: 'Persuadeur', pv: 170, att: 12, cad: .8, por: 1.6, arm: .1, vit: 1.6, taille: .95, solde: 65, travail: ['persuasion', 'autel'],
     attire: { persuasion: 4, limaciere: 6 }, poids: 3, special: 'terreur', desc: 'Notaire abyssal. Huit tentacules, huit plumes, et vous finirez par signer.' },
@@ -78,14 +78,14 @@ export const SPECIAUX = {
 
 // ---------------------------------------------------------------- PIÈGES ET PORTES
 export const PIEGES = {
-  pics: { nom: 'Dalle à pics', cout: 60, travail: 60, cd: 3, deg: 38, rayon: .75, desc: 'Le classique. Se nettoie à l’eau claire.' },
+  pics: { nom: 'Dalle à pics', cout: 60, travail: 60, cd: 3, deg: 40, rayon: .8, seuil: .5, desc: 'Le classique. Se nettoie à l’eau claire.' },
   alarme: { nom: 'Gargouille délatrice', cout: 40, travail: 40, cd: 12, deg: 0, rayon: 2.6, desc: 'Hurle dès qu’un héros passe et ameute vos monstres.' },
-  gaz: { nom: 'Évent putride', cout: 90, travail: 90, cd: 9, deg: 11, rayon: 1.7, desc: 'Un nuage toxique, longuement mûri par un Goinfre.' },
-  gel: { nom: 'Souffle-gel', cout: 100, travail: 100, cd: 8, deg: 10, rayon: 1.6, desc: 'Fige les intrus. Idéal devant une autre machine.' },
-  crachefeu: { nom: 'Crache-feu', cout: 140, travail: 130, cd: 5, deg: 46, rayon: 1.9, desc: 'Une haleine de dragon, sans le dragon ni son loyer.' },
+  gaz: { nom: 'Évent putride', cout: 90, travail: 90, cd: 10, deg: 9, rayon: 1.7, seuil: 1, desc: 'Un nuage toxique, longuement mûri par un Goinfre.' },
+  gel: { nom: 'Souffle-gel', cout: 100, travail: 100, cd: 9, deg: 14, rayon: 1.6, seuil: .9, desc: 'Fige les intrus. Idéal devant une autre machine.' },
+  crachefeu: { nom: 'Crache-feu', cout: 140, travail: 130, cd: 5, deg: 44, rayon: 1.9, seuil: 1.1, desc: 'Une haleine de dragon, sans le dragon ni son loyer.' },
   ressort: { nom: 'Dalle à ressort', cout: 110, travail: 110, cd: 8, deg: 22, rayon: .7, desc: 'Renvoie le visiteur d’où il vient, par la voie des airs.' },
   rocher: { nom: 'Rocher farceur', cout: 160, travail: 150, cd: 40, deg: 130, rayon: .8, desc: 'Roule dans le couloir. N’a pas d’amis, y compris les vôtres.' },
-  foudre: { nom: 'Bobine à foudre', cout: 200, travail: 180, cd: 2.4, deg: 34, rayon: 3.6, desc: 'Tourelle nerveuse. Tire sur tout ce qui brille.' },
+  foudre: { nom: 'Bobine à foudre', cout: 200, travail: 180, cd: 2, deg: 38, rayon: 3.6, desc: 'Tourelle nerveuse. Tire sur tout ce qui brille.' },
 };
 export const PORTES = {
   bois: { nom: 'Porte en bois', cout: 50, travail: 45, pv: 320, desc: 'Une porte. En bois. Que voulez-vous de plus ?' },

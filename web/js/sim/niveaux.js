@@ -85,7 +85,7 @@ NIVEAUX.forEach((n, i) => n.num = i + 1);
 
 function script(L) { return m => { if (L.suite) L.suite(m); const d = m.drap; d.cons = d.cons || 0; const c = L.conseils?.[d.cons]; if (c && m.t > (d.consT || 0) && c[0](m)) { d.cons++; d.consT = m.t + 9; m.emet('dit', { txt: c[1], montre: c[2] }); } }; }
 const SURPRISES = { n2: 1, n3: 2, n4: 2, n5: 2, n6: 3, n7: 3, n8: 3, n9: 2, n10: 4 }; // coffrets cachés par mission
-export const DURETE = { n1: .8, n2: 1.1, n3: 1.35, n4: 1.45, n5: 1.35, n6: 1.55, n7: 1.35, n8: 1.75, n9: 1.65, n10: 1.7 };
+export const DURETE = { n1: .8, n2: 1.1, n3: 1.35, n4: 1.45, n5: 1.35, n6: 1.55, n7: 1.35, n8: 1.75, n9: 1.5, n10: 1.55 };
 export function ouvrirNiveau(cle, diff = 1) { const L = NIVEAUX.find(n => n.cle === cle), m = L.carte(); m.durcir((globalThis.process?.env?.DUR ? +process.env.DUR : DURETE[cle]) * diff); cacher(m, SURPRISES[cle] || 0); m.courrier = L.num > 2; m.niveau = preparer(L); m.niveau.objectifs.forEach(o => o.fait = false); return m; }
 export function preparer(L) { return { ...L, objectifs: L.objectifs.map(o => ({ ...o })), script: script(L) }; }
 

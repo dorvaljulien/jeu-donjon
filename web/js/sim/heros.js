@@ -8,7 +8,7 @@ export function vaguesTick(m, dt) {
     if (reste <= 25 && !v.annonce && reste > 1) { v.annonce = 1; m.emet('vagueBientot', { v, dans: Math.round(reste) }); }
     if (reste <= 0) { m.vagues.shift(); lacher(m, v); }
   } else if (m.infini) { // bac à sable : vagues sans fin, budget croissant
-    const o = m.infini; if (o.freq <= 0) return; o.n++; const boss = o.n % 5 === 0; m.diff = (o.base ||= m.diff) * (1 + o.n * .035); m.vagues.push({ t: o.freq * (.85 + m.rng() * .3), heros: composer(m, o.budget * (1 + o.n * .32), o.n, boss), n: o.n, boss }); m.vaguesTotal = o.n;
+    const o = m.infini; if (o.freq <= 0) return; o.n++; const boss = o.n % 5 === 0; m.diff = (o.base ||= m.diff) * (1 + o.n * .05); m.vagues.push({ t: o.freq * (.85 + m.rng() * .3), heros: composer(m, o.budget * (1 + o.n * .32), o.n, boss), n: o.n, boss }); m.vaguesTotal = o.n;
   }
 }
 const PRIX = { stagiaire: 6, ecuyer: 14, arbaletrier: 14, cambrioleur: 14, nain: 15, clerc: 17, mage: 22, paladin: 36, seigneur: 70 };
