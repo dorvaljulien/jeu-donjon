@@ -1,0 +1,8 @@
+<!doctype html><body style="margin:0;background:#222"><script type="module">
+import * as THREE from '/web/vendor/three.module.js'; import { chargerModeles, MODELES } from '/web/js/render/modeles.js';
+const q=new URLSearchParams(location.search), W=+q.get('w')||1500,H=+q.get('h')||900, r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(W,H); document.body.append(r.domElement);
+await chargerModeles('/web/assets/modeles.bin'); let noms=Object.keys(MODELES); if(q.get('n')) noms=q.get('n').split(','); const s=new THREE.Scene(); s.background=new THREE.Color('#3a3640'); s.add(new THREE.HemisphereLight('#cfd4ff','#3a2a20',1.6)); const d=new THREE.DirectionalLight('#ffe2b8',2.6); d.position.set(2,4,3); s.add(d);
+const cols=+q.get('c')||7, mat=new THREE.MeshLambertMaterial({vertexColors:true}); mat.onBeforeCompile=x=>{x.vertexShader=x.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nvColor.rgb*=vColor.rgb;');x.fragmentShader=x.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vColor.rgb*vColor.a*1.2;').replace('#include <opaque_fragment>','diffuseColor.a=1.;\n#include <opaque_fragment>')};
+const rows=Math.ceil(noms.length/cols), pas=+q.get('p')||1.25; noms.forEach((n,i)=>{const m=new THREE.Mesh(MODELES[n].geo,mat); m.scale.setScalar(MODELES[n].ech); m.position.set((i%cols-(cols-1)/2)*pas,-Math.floor(i/cols)*pas*1.05,0); m.rotation.y=(+q.get('r')||-.45); s.add(m); m.rotation.x=0;});
+const cam=new THREE.OrthographicCamera(-cols*pas/2,cols*pas/2,cols*pas/2*H/W,-cols*pas/2*H/W,-20,20); const el=(+q.get('e')||.35); cam.position.set(0,.5-(rows-1)*pas*1.05/2+Math.sin(el)*3,Math.cos(el)*3); cam.lookAt(0,.5-(rows-1)*pas*1.05/2,0); r.render(s,cam); document.title='ok';
+</script>

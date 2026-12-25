@@ -1,0 +1,3 @@
+// node tools/capture.mjs url fichier.png [largeur hauteur]
+import { createRequire } from 'module'; const { chromium } = createRequire('/opt/node-tools/')('playwright');
+const [u, f, w = 1500, h = 900] = process.argv.slice(2); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const p = await b.newPage({ viewport: { width: +w, height: +h } }); p.on('console', m => m.type() === 'error' && console.log('ERR', m.text())); p.on('pageerror', e => console.log('PAGE', e.message)); await p.goto(u); await p.waitForFunction(() => document.title === 'ok', null, { timeout: 40000 }).catch(e => console.log('délai')); await p.screenshot({ path: f, type: 'png' }); await b.close();
