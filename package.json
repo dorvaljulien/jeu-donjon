@@ -1,0 +1,1 @@
+{"name":"malfosse","private":true,"type":"module","scripts":{"test":"node --test tests/","dev":"npx http-server web -p 8080 -c-1"}}
