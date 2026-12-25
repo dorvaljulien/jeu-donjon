@@ -38,7 +38,7 @@ export function matTerrain() {
   float br(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
   float fbm(vec2 p){ return br(p)*.5+br(p*2.1+3.)*.3+br(p*4.3+7.)*.2; }
   void main(){
-    float v=voile(P.xz+Nw.xz*.45); vec3 N=normalize(Nw), c; 
+    vec2 gx=dFdx(P.xz), gy=dFdy(P.xz); float v=voile(P.xz+Nw.xz*.45); vec3 N=normalize(Nw), c; 
     if(couche>39.5){ vec2 p=P.xz; float t=temps;
       if(couche<40.5){ float a=br(p*2.2+vec2(t*.35,t*.2)), b=br(p*3.1-vec2(t*.25,t*.3)); N=normalize(vec3((a-.5)*.7,1.,(b-.5)*.7)); float f=fbm(p*1.3+vec2(t*.05)); vec3 al=mix(vec3(.010,.045,.075),vec3(.03,.13,.16),f); c=eclairer(al,N,P,P,1.5,0.); float s=smoothstep(.62,.66,br(p*5.+t*.4)*.6+br(p*2.7-t*.3)*.5); c+=vec3(.10,.22,.26)*s*(.15+carte(p)); c+=vec3(.05,.12,.14)*(1.-ao); }
       else { float f=fbm(p*1.5+vec2(t*.07,-t*.05)+fbm(p*2.+t*.04)*1.2); float k=smoothstep(.36,.62,f); c=mix(vec3(2.6,.62,.05),vec3(.11,.022,.018),k); c+=vec3(2.4,1.6,.35)*smoothstep(.33,.2,f); c*=.85+.15*sin(t*1.3+f*9.); }
@@ -56,7 +56,7 @@ export function matTerrain() {
     vec3 ech=P+Nw*vec3(.34,0.,.34); c=eclairer(al*mix(.25,1.,ao),Nn,P,ech,brill*ao,em);
     if(couche<5.&&couche!=3.) c+=al*vec3(.055,.05,.07);
     int pl=mk/16; mk=mk%16;
-    if(pl>0){ vec2 f=fract(P.xz), g2=abs(f-.5); bool ht=N.y>.4; vec3 tc=mix(vec3(.30,.62,1.),teintes[pl]*1.3,.25); float por=(pl==5||pl==6||pl==12||pl==13)?.5:1.; vec3 fu=texture(sols,vec3(P.xz*por,float(pl+5))).rgb; fu*=fu; float li=ht?smoothstep(.022,.0,min(abs(fract(P.x*2.)-.5),abs(fract(P.z*2.)-.5)))*.16:0., b=0.; // plan d'architecte : quadrillage et contour à la couleur de la salle
+    if(pl>0){ vec2 f=fract(P.xz), g2=abs(f-.5); bool ht=N.y>.4; vec3 tc=mix(vec3(.30,.62,1.),teintes[pl]*1.3,.25); float por=(pl==5||pl==6||pl==12||pl==13)?.5:1.; vec3 fu=textureGrad(sols,vec3(P.xz*por,float(pl+5)),gx*por,gy*por).rgb; fu*=fu; float li=ht?smoothstep(.022,.0,min(abs(fract(P.x*2.)-.5),abs(fract(P.z*2.)-.5)))*.16:0., b=0.; // plan d'architecte : quadrillage et contour à la couleur de la salle
       if(ht) for(int k=0;k<4;k++){ ivec2 d=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1); int o=int(texelFetch(marq,clamp(ti+d,ivec2(0),ivec2(taille)-1),0).r*255.+.5)/16; if(o!=pl) b=max(b,smoothstep(.40,.44,dot(f-.5,vec2(d)))); }
       float tiret=smoothstep(.3,.4,abs(fract((P.x+P.z)*2.-temps*.35)-.5)*1.6+.1); c=ht?mix(c*.5,fu*vec3(.42,.6,.95),.62)+vec3(.012,.035,.075):mix(c,tc*tc*.2,.35); c+=tc*tc*(li+b*(.4+.6*tiret)); v=max(v,.85); }
     if(mk>0 && (N.y>.4||mk%2==1)){ vec2 f=fract(P.xz); if(N.y<.4) f=vec2(fract(P.x*abs(N.z)+P.z*abs(N.x)),fract(P.y*.999)); float b=max(abs(f.x-.5),abs(f.y-.5)), bord=smoothstep(.39,.43,b); 
