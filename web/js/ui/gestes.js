@@ -41,7 +41,7 @@ export class Gestes {
   }
   long(q) {
     const g = this.g, j = this.j; if (!g || g.t !== 'attente') return; const { pt, c } = g, m = j.m; j.vibrer(15); if (c) { this.g = null; j.H.fiche(c); return; } if (!pt) return; if (m.main.length) { this.g = null; j.toutLacher(pt); return; }
-    if (m.peutMarquer(pt.i) && m.vu[pt.i]) { this.rect('creuser', pt.i); this.g.px = q; return; } this.g = null; j.renseigner(pt);
+    if (m.marquable(pt.i)) { this.rect('creuser', pt.i); this.g.px = q; return; } this.g = null; j.renseigner(pt);
   }
   annuler() { clearTimeout(this.minuteur); this.g = null; this.nettoyer(); }
   nettoyer() { this.j.sel = null; this.j.H.mesure(null); }
@@ -49,7 +49,7 @@ export class Gestes {
   cases(g) { const m = this.j.m, a = g.i0, b = g.i1, r = [], x0 = Math.min(a % m.w, b % m.w), x1 = Math.max(a % m.w, b % m.w), y0 = Math.min(a / m.w | 0, b / m.w | 0), y1 = Math.max(a / m.w | 0, b / m.w | 0); g.l = x1 - x0 + 1; g.h = y1 - y0 + 1; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) r.push(y * m.w + x); return r; }
   apercu() {
     const g = this.g, m = this.j.m, s = new Map(), L = this.cases(g); g.n = 0; g.cout = 0; g.ok = [];
-    if (g.q === 'creuser') for (const i of L) { if (m.peutMarquer(i) && m.vu[i]) { s.set(i, g.on ? 8 : 4); g.n++; g.ok.push(i); } else if (!m.vu[i]) s.set(i, 4); }
+    if (g.q === 'creuser') for (const i of L) { if (m.marquable(i)) { s.set(i, g.on ? 8 : 4); g.n++; g.ok.push(i); } }
     else if (g.q === 'salle') {
       const c = SALLES[g.cle].cout, or = m.orTotal(1); let ok = new Set(L.filter(i => m.peutBatir(1, g.cle, i))); if (g.cle === 'pont') { const file = [...ok], dans = new Set(L); while (file.length) for (const k of m.voisins4(file.pop())) if (dans.has(k) && !ok.has(k) && !m.salle[k] && (m.type[k] === T.EAU || m.type[k] === T.LAVE)) { ok.add(k); file.push(k); } }
       for (const i of L) if (ok.has(i) && g.cout + c <= or) { s.set(i, 2); g.n++; g.cout += c; g.ok.push(i); } else { s.set(i, 4); if (ok.has(i)) g.court = true; }

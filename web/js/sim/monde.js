@@ -139,8 +139,10 @@ export class Monde {
   }
   // ---------------------------------------------------------------- creusement
   peutMarquer(i) { return this.type[i] >= T.TERRE && this.type[i] <= T.GEMME; }
+  // le joueur peut tracer dans l'inconnu : le plan s'efface de lui-même si la case révélée ne se creuse pas
+  marquable(i) { const x = i % this.w, y = (i / this.w) | 0; return this.vu[i] ? this.peutMarquer(i) : x > 0 && y > 0 && x < this.w - 1 && y < this.h - 1; }
   marquer(f, i, on = true) {
-    const b = 1 << f; if (!this.peutMarquer(i) || (f === F.JOUEUR && !this.vu[i] && !this.dj[1].ia)) return false;
+    const b = 1 << f; if (f === F.JOUEUR && !this.dj[1].ia ? !this.marquable(i) : !this.peutMarquer(i)) return false;
     const avant = this.marque[i] & b; this.marque[i] = on ? this.marque[i] | b : this.marque[i] & ~b;
     if (!!avant !== on) { this.touche(i); return true; } return false;
   }
@@ -225,7 +227,7 @@ export class Monde {
     else if (k === 'oeil') this.reveler(x, y, s.rayon);
     return true;
   }
-  reveler(x, y, r) { for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(this.h - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(this.w - 1, x + r); i++) if (Math.hypot(i + .5 - x, j + .5 - y) <= r) { const k = j * this.w + i; if (!this.vu[k]) { this.vu[k] = 1; this.touche(k); } } this.yeux = this.yeux || []; this.yeux.push({ x, y, r, fin: this.t + 12 }); }
+  reveler(x, y, r) { for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(this.h - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(this.w - 1, x + r); i++) if (Math.hypot(i + .5 - x, j + .5 - y) <= r) { const k = j * this.w + i; if (!this.vu[k]) { this.vu[k] = 1; this.touche(k); if (this.marque[k] & 2 && !this.peutMarquer(k)) this.marque[k] &= ~2; } } this.yeux = this.yeux || []; this.yeux.push({ x, y, r, fin: this.t + 12 }); }
   majVue() {
     const { vu, w, h } = this; this.saleVue = false; const vis = this._vis || (this._vis = new Uint8Array(this.n)); vis.fill(0);
     const voir = (x, y, r) => {
@@ -239,7 +241,7 @@ export class Monde {
     for (let i = 0; i < this.n; i++) if (this.proprio[i] === F.JOUEUR) { vis[i] = 1; if (!this.solide(i)) { const x = i % w, y = (i / w) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (this.dans(x + dx, y + dy)) vis[i + dy * w + dx] = 1; } }
     if (this.yeux) { this.yeux = this.yeux.filter(e => e.fin > this.t); for (const e of this.yeux) for (let i = 0; i < this.n; i++) if (Math.hypot(this.cx(i) - e.x, this.cy(i) - e.y) <= e.r) vis[i] = 1; }
     let ch = false;
-    for (let i = 0; i < this.n; i++) { const v = vis[i] ? 2 : vu[i] ? 1 : 0; if (v !== vu[i]) { if (!vu[i]) { this.touche(i); const s = this.salle[i]; if (s === 2 && this.proprio[i] !== 1 && !this.drap['gueule' + i]) { this.drap['gueule' + i] = 1; this.emet('gueuleVue', { i }); } } vu[i] = v; ch = true; } }
+    for (let i = 0; i < this.n; i++) { const v = vis[i] ? 2 : vu[i] ? 1 : 0; if (v !== vu[i]) { if (!vu[i]) { this.touche(i); if (this.marque[i] & 2 && !this.peutMarquer(i)) this.marque[i] &= ~2; const s = this.salle[i]; if (s === 2 && this.proprio[i] !== 1 && !this.drap['gueule' + i]) { this.drap['gueule' + i] = 1; this.emet('gueuleVue', { i }); } } vu[i] = v; ch = true; } }
     if (ch) this.verVue = (this.verVue || 0) + 1;
   }
   visible(c) { return this.vu[this.idx(c.x, c.y)] === 2; }

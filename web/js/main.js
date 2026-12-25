@@ -58,8 +58,8 @@ class Jeu {
     const m = this.m, H = this.H; if (this.H.suivie && !c) H.fermerFiche();
     if (c) { if (m.peutPrendre(c) && !(m.main.length && c.etat === 'combat')) { m.prendre(c); this.vibrer(12); return; } if (!m.main.length) { H.fiche(c); return; } } if (!pt) return; const { i, x, y } = pt;
     if (m.main.length && !m.solide(i)) { if (m.deposer(x, y)) this.vibrer(12); else H.avis(m.parId.get(m.main.at(-1))?.prison ? 'Un prisonnier se dépose aux Oubliettes ou au Salon de persuasion.' : 'On ne lâche ses gens que sur son propre sol. C’est écrit dans le bail.'); return; }
-    if (!m.vu[i]) return; const bo = m.objets.find(o => o.type === 'coffret' && Math.hypot(o.x - x, o.y - y) < .9); if (bo) { const r = ouvrirCoffret(m, bo); if (r) { H.avis(`${r.nom}. ${r.txt}`); this.vibrer(50); } else H.avis('Ce coffret est scellé. Il ne s’ouvrira que sur un sol à vous : laissez vos Larbins revendiquer la case.'); return; }
-    if (m.peutMarquer(i)) { const on = !(m.marque[i] & 2); if (m.marquer(1, i, on)) { this.S.geste('pointe', m.cx(i), m.cy(i), 1); this.A.jouer('plan'); } return; }
+    const bo = m.vu[i] && m.objets.find(o => o.type === 'coffret' && Math.hypot(o.x - x, o.y - y) < .9); if (bo) { const r = ouvrirCoffret(m, bo); if (r) { H.avis(`${r.nom}. ${r.txt}`); this.vibrer(50); } else H.avis('Ce coffret est scellé. Il ne s’ouvrira que sur un sol à vous : laissez vos Larbins revendiquer la case.'); return; }
+    if (m.marquable(i)) { const on = !(m.marque[i] & 2); if (m.marquer(1, i, on)) { this.S.geste('pointe', m.cx(i), m.cy(i), 1); this.A.jouer('plan'); } return; }
     const p = m.portes.get(i); if (p && p.f === 1) { p.verrou = !p.verrou; m.touche(i); this.A.jouer('porte'); H.avis(p.etat !== 'pret' ? 'Porte en attente : un Ferrailleur doit la fabriquer à l’Atelier.' : p.verrou ? 'Porte verrouillée. Même vos monstres feront le tour.' : 'Porte ouverte à vos monstres, et à eux seuls.'); return; }
     if (m.type[i] === T.ROC) { this.S.geste('non', x, y); H.avis('De la roche pleine. Aucun Larbin n’a jamais survécu à cette ambition.'); return; } if (m.salle[i] || m.pieges.has(i)) this.renseigner(pt);
   }

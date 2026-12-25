@@ -49,14 +49,15 @@ export function matTerrain() {
     float em=0.; if(couche==3.) em=smoothstep(.25,.6,max(al.r,max(al.g,al.b))-min(al.r,min(al.g,al.b)))*(.35+.2*sin(temps*1.7+P.x*2.+P.z*3.)); if(couche==2.) em=smoothstep(.30,.7,al.r-al.b)*.10;
     if(couche==26.){ float q=fract(vuv.y); if(q>.505&&q<.94) al*=teintes[int(piece+.5)]*1.15; }
     if(couche==27.){ float o=smoothstep(.25,.5,al.r-al.b*1.5); em+=o*(1.1+.5*sin(temps*2.1+P.x*3.+P.z*5.)); }
-    if(couche==7.||couche==24.||couche==25.) al*=.86; if(couche==23.) al*=.62; if(couche==1.) al*=.72; if(piece>.5&&N.y>.7) al*=.86;
+    if(couche==7.||couche==24.||couche==25.) al*=.86; if(couche==23.) al*=.62; if(couche==1.) al*=1.05; if(piece>.5&&N.y>.7) al*=.86;
     if(couche==24.) { float o=smoothstep(.12,.3,al.r-al.b*1.6); al=mix(al,couleur*couleur*(.35+al.r),o*.7); em+=o*.25; }
     vec3 ech=P+Nw*vec3(.34,0.,.34); c=eclairer(al*mix(.25,1.,ao),Nn,P,ech,brill*ao,em);
-    ivec2 ti=ivec2(floor(P.xz-Nw.xz*.3)); int mk=int(texelFetch(marq,clamp(ti,ivec2(0),ivec2(taille)-1),0).r*255.+.5);
+    if(couche<5.&&couche!=3.) c+=al*vec3(.055,.05,.07); ivec2 ti=ivec2(floor(P.xz-Nw.xz*.3)); int mk=int(texelFetch(marq,clamp(ti,ivec2(0),ivec2(taille)-1),0).r*255.+.5);
     if(mk>0 && (N.y>.4||mk%2==1)){ vec2 f=fract(P.xz); if(N.y<.4) f=vec2(fract(P.x*abs(N.z)+P.z*abs(N.x)),fract(P.y*.999)); float b=max(abs(f.x-.5),abs(f.y-.5)), bord=smoothstep(.39,.43,b); 
       if(mk%2==1){ float ray=smoothstep(.35,.5,abs(fract((P.x+P.z+P.y)*2.5-temps*.45)-.5)); vec3 g=vec3(1.,.62,.16); c=mix(c,c*1.2+g*.10,.6)+g*(bord*.6+ray*.07)*(.75+.25*sin(temps*4.)); v=max(v,.8); }
       if((mk/2)%2==1) { c+=vec3(.12,.9,.25)*(.10+bord*.75); v=max(v,.85);} if((mk/4)%2==1) { c+=vec3(1.,.10,.05)*(.12+bord*.75); v=max(v,.85);} if((mk/8)%2==1) { c+=vec3(1.,.75,.3)*(.05+bord*.6); v=max(v,.85);} }
-    sortieC=vec4(sortie(c,v),1.);
+    float inc=1.-smoothstep(.2,.8,v); vec3 f=sortie(c,v); if(inc>0.) f=mix(f,sortie(al*vec3(.125,.108,.15)*(.55+.45*Nn.y+.5*Nn.x)*(.75+.5*br(P.xz*.45)),1.),inc); // terre inconnue : devinée, jamais éclairée
+    sortieC=vec4(f,1.);
   }` });
 }
 // Décors instanciés. aInst : x = phase, y = flash, z = teinte de camp
