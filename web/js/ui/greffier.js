@@ -8,7 +8,7 @@ const D = {
   manqueLits: ["Un candidat est reparti : aucun lit de libre. Agrandissez le Dortoir.", "Pas de lit, pas de monstre. Ils sont vils, mais ils ont un dos."],
   faim: ["Vos monstres ont faim. Certains regardent les Larbins avec des yeux de gourmet.", "Il manque des limaces. La cantine affiche « bientôt », et ce depuis hier."],
   complet: ["L'effectif est au complet. La Chancellerie refuse d'imprimer plus de contrats."],
-  paie: [e => `Jour de paie : ${e.tot} pièces s'envolent. Je n'ai pas pleuré, c'est la fumée.`, e => `${e.tot} pièces de salaires. L'esclavage avait ses avantages comptables.`],
+  paie: [e => `Jour de paie : ${e.tot} pièces s'envolent. Je n'ai pas pleuré, c'est la fumée.`, e => `${e.tot} pièces de salaires. Le bénévolat avait ses avantages comptables.`],
   demission: [e => `${e.nom} (${CREATURES[e.k].nom}) démissionne. Rattrapez-le, giflez-le, ou nourrissez-le. Dans le désordre.`],
   parti: [e => `${e.nom} est parti sans rendre son badge.`],
   vagueBientot: [e => `Des héros approchent ! Arrivée prévue dans ${e.dans} secondes, chaussures sales comprises.`, () => "On affûte des épées, là-haut. Mal, mais on affûte.", () => "Mes registres annoncent une visite imminente de gens honnêtes. Quelle horreur."],
@@ -25,10 +25,12 @@ const D = {
   decouverte: [e => `Découverte : « ${nomRecherche(e.k)} ». Les Scribouillards réclament une médaille. J'ai proposé une médaille en limace.`, e => `« ${nomRecherche(e.k)} » est désormais à votre disposition. Lisez la notice. Non, personne ne lit la notice.`],
   chefMort: ["Le Seigneur est tombé. Son testament vous traite de « malotru ». C'est flatteur."], coeurMortR: ["La Chaudière adverse a explosé ! Félicitations, vous n'avez plus de voisin."],
   larbinPeur: ["Un Larbin fuit en hurlant. C'est le signal d'alarme le moins cher du marché."], sansBraise: ["Pas assez de braise. Patientez, ou étendez votre territoire."], fauche: ["Pas assez d'or. L'enthousiasme n'est pas une monnaie."], ralliementSeul: ["Plus personne sous l'étendard. Je l'ai fait décrocher, pour éviter que les nouvelles recrues aillent y mourir une par une.", "L'étendard flottait seul au milieu des dépouilles. C'était beau, mais coûteux : je l'ai rangé."], ralliementFin: ["Étendard retiré. Chacun retourne à ses mauvaises habitudes."],
+  projetCourt: ["Vos plans attendent leur financement. L'architecture sans or, on appelle ça de la poésie.", "Chantier suspendu, faute d'or. Les Larbins contemplent le vide, qu'ils ont d'ailleurs creusé eux-mêmes."],
+  prestige: [e => `${SALLES[e.cle].nom} de prestige ! Des murs partout, des courants d'air nulle part. On y travaille mieux.`, e => `Voyez-moi ce travail : ${SALLES[e.cle].nom}, ${e.n} cases bien closes. La Chancellerie va demander qui est l'architecte.`],
   coffretVu: ["Un coffret scellé de la Chancellerie ! Revendiquez la case, puis touchez-le. Le règlement interdit de l'ouvrir ; j'ai égaré le règlement."], courrier: ["Un pli de la Chancellerie vous attend, sous vos objectifs. Il sent le soufre et l'urgence."], dit2: [e => e.txt],
   gifles: ["Vous giflez beaucoup, Régisseur. Je ne juge pas, je tiens le compte.", "Vingt gifles. Le règlement en recommande douze, mais reste vague."], neuf: [e => `${CREATURES[e.k].nom}, ${CREATURES[e.k].role.toLowerCase()} : ${CREATURES[e.k].desc}`],
 };
-const DELAI = { faim: 90, manqueLits: 70, coffrePlein: 60, paie: 10, larbinPeur: 100, impaye: 60, coeurAttaque: 25, sansBraise: 6, fauche: 6, prisonnier: 40, decouverte: 0, porteCassee: 20, gueuleVue: 5, ralliementFin: 1e9 }, URGENT = { ralliementSeul: 1, coeurAttaque: 2, vague: 1, vagueBientot: 1, demission: 1, impaye: 1, larcin: 1, rivalAttaque: 2, evasion: 1 };
+const DELAI = { faim: 90, manqueLits: 70, coffrePlein: 60, prestige: 25, paie: 10, larbinPeur: 100, impaye: 60, coeurAttaque: 25, sansBraise: 6, fauche: 6, prisonnier: 40, decouverte: 0, porteCassee: 20, gueuleVue: 5, ralliementFin: 1e9 }, URGENT = { ralliementSeul: 1, coeurAttaque: 2, vague: 1, vagueBientot: 1, demission: 1, impaye: 1, larcin: 1, rivalAttaque: 2, evasion: 1 };
 export class Greffier {
   constructor() { this.der = {}; }
   evenement(e, m) { // renvoie {txt, urg, x, y} ou null

@@ -24,7 +24,7 @@ function chercher(m, c) {
     for (let k = 0; k < 4; k++) {
       const j = k === 0 ? i + 1 : k === 1 ? i - 1 : k === 2 ? i + w : i - w; if (j < 0 || j >= m.n || (k === 0 && x === w - 1) || (k === 1 && x === 0)) continue; const t = m.type[j];
       if (t > T.GEMME) continue;
-      if (m.marque[j] & bit) { const riche = t === T.OR || t === T.GEMME; if (libre(m, 'creuser', j, 3) && !(riche && placeOr <= 0)) prop(d + (riche ? 2 : 0) + (m.resa.get('creuser' + j) || 0) * 3, { type: 'creuser', i: j, de: i }); }
+      if (m.marque[j] & bit) { const riche = t === T.OR || t === T.GEMME; if (libre(m, 'creuser', j, 3) && !(riche && placeOr <= 0 && !(f === F.JOUEUR && m.projet[j]))) prop(d + (riche ? 2 : 0) + (m.resa.get('creuser' + j) || 0) * 3, { type: 'creuser', i: j, de: i }); }
       else if (t === T.TERRE && m.proprio[i] === f && m.proprio[j] !== f && libre(m, 'renforcer', j)) prop(d + 9, { type: 'renforcer', i: j, de: i });
     }
     if (m.type[i] === T.SOL && m.proprio[i] !== f && libre(m, 'revendiquer', i)) { let ok = false; for (const j of m.voisins4(i)) if (m.proprio[j] === f && !m.solide(j)) ok = true; if (ok && !(m.salle[i] === 1)) prop(d + (m.proprio[i] || m.salle[i] === 2 ? 3 : 1), { type: 'revendiquer', i, de: i }); }
@@ -94,7 +94,7 @@ export function larbinTick(m, c, dt) {
       if (c.phase === 1) { let b = -1; if (o.type === 'caisse') { const p = m.portes.get(o.plan) || m.pieges.get(o.plan); if (!p || p.etat !== 'caisse') { m.objets.splice(m.objets.indexOf(o), 1); return fin(); } b = o.plan; } else { let bd = 1e9; for (const s of m.salleDe(c.f, 'fosse')) for (const i of s.cases) { const D = Math.abs(m.cx(i) - c.x) + Math.abs(m.cy(i) - c.y) + m.rng() * 2; if (D < bd) { bd = D; b = i; } } } if (b < 0 || !allerCase(m, c, b)) { o.porteur = 0; return fin(1); } c.portee = o.id; c.phase = 2; return; }
       o.x = c.x; o.y = c.y; const r = suivre(m, c, dt); if (r < 0) return fin(.5); if (r === 0) return;
       m.objets.splice(m.objets.indexOf(o), 1); c.portee = 0;
-      if (o.type === 'caisse') { const p = m.portes.get(o.plan) || m.pieges.get(o.plan); if (p) { p.etat = 'pret'; if (c.f === 1) m.stats.pieges++; m.touche(p.i); m.emet('installe', { f: c.f, cle: p.cle, i: p.i }); } }
+      if (o.type === 'caisse') { const p = m.portes.get(o.plan) || m.pieges.get(o.plan); if (p) { p.etat = 'pret'; if (c.f === 1) m.stats.pieges++; m.touche(p.i); m.saleSalles = true; m.emet('installe', { f: c.f, cle: p.cle, i: p.i }); } }
       else { const s = m.compo(m.idx(c.x, c.y)); dj.corps = (dj.corps || 0) + 1; m.emet('enterre', { x: c.x, y: c.y }); if (dj.corps >= 4 && s) { dj.corps -= 4; const g = m.creer('comte', c.f, s.x, s.y, 2); if (!m.chemins.cout(m.idx(g.x, g.y), options(g))) { g.x = c.x; g.y = c.y; } if (c.f === 1) m.stats.comtes++; m.emet('comte', { id: g.id, x: g.x, y: g.y, f: c.f }); } }
       return fin();
     }

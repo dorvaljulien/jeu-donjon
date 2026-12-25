@@ -45,7 +45,7 @@ function frapperPorte(m, c, p, dt) {
   if (c.cd <= 0) {
     c.cd = d.cad; c.coup = m.t; const n = d.att * multAtt(c.niv) * (c.dur || 1) * .8; p.pv -= n; m.emet('coupPorte', { i: p.i, cle: p.cle });
     if (MACHINES[p.cle].foudre) blesser(m, c, MACHINES[p.cle].foudre, { f: p.f });
-    if (p.pv <= 0) { m.portes.delete(p.i); m.touche(p.i); m.emet('porteCassee', { i: p.i, f: p.f, cle: p.cle }); }
+    if (p.pv <= 0) { m.portes.delete(p.i); m.touche(p.i); m.saleSalles = true; m.emet('porteCassee', { i: p.i, f: p.f, cle: p.cle }); }
   }
 }
 

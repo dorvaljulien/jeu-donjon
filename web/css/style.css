@@ -135,3 +135,5 @@ input[type=range] { width: 100%; height: 32px; accent-color: var(--braise); } in
 @media (max-width: 560px) { .tete { flex-wrap: wrap; } .tete h2 { min-width: 60%; } .tete .rond { order: -1; margin-left: auto; } .tete h2 { order: -2; min-width: 0; } }
 @media (max-height: 365px) { .dossier .photo { aspect-ratio: 464 / 175; } .bref { gap: 6px; } .bref h2 { font-size: 32px; } .bref p { font-size: 15px; line-height: 1.28; } .bref.photographie .photo { width: 240px; } }
 @media (max-width: 600px) { .bref.photographie .photo { display: none; } }
+.etiq { position: absolute; left: 0; top: 0; padding: 2px 9px 3px; border-radius: 4px 9px 5px 8px; background: rgba(24, 14, 10, .78); color: #f1dfb8; font-size: 12.5px; line-height: 1.1; text-align: center; white-space: nowrap; pointer-events: none; will-change: transform; }
+.etiq b { display: block; } .etiq i { font-style: normal; letter-spacing: 1px; } .etiq span { color: #6d5a45; } .etiq .or { color: #ffc64a; } .etiq.prestige { box-shadow: 0 0 0 1.5px #d99a2c, 0 2px 10px rgba(255, 170, 50, .35); }

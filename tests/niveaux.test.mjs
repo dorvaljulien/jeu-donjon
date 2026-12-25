@@ -12,3 +12,11 @@ test("tracer dans l'inconnu : le tunnel se creuse, les plans impossibles s'effac
   if (roc) { assert.ok(m.marquer(1, roc)); m.reveler(m.cx(roc), m.cy(roc), .6); assert.equal(m.marque[roc] & 2, 0); }
   for (let k = 0; k < 1500; k++) { m.pas(); m.evts.length = 0; } const reste = L.filter(i => m.solide(i)); assert.ok(reste.length <= 1, `${reste.length} cases restantes sur ${L.length}`);
 });
+
+test('plan de salle : creusé, revendiqué puis bâti tout seul, et conservé par la sauvegarde', () => {
+  let m = ouvrirNiveau('n2'); const h = m.dj[1].coeur, X = (h.x | 0) - 1, Y = (h.y | 0) + 3, L = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) L.push((Y + y) * m.w + X + x);
+  for (let k = 0; k < 9; k++) L[k] += m.w; m.marquer(1, L[1] - m.w); const or = m.orTotal(1); assert.equal(m.projeter('dortoir', L), 9); assert.equal(m.orTotal(1), or, "rien n'est payé d'avance"); for (let k = 0; k < 100; k++) m.pas();
+  const s = JSON.parse(JSON.stringify(m.sauver())); m = Monde.charger(s, retrouver(s)); assert.ok(m.projet.some(v => v) || m.cases(1, 'dortoir')); for (let k = 0; k < 1500; k++) m.pas();
+  assert.equal(m.cases(1, 'dortoir'), 9); assert.ok(!m.projet.some(v => v)); for (let k = 0; k < 900; k++) m.pas(); const c = m.salleDe(1, 'dortoir')[0]; assert.ok(c.prestige, 'murs ' + c.murs);
+  const P = [L[0] + 3 * m.w, L[1] + 3 * m.w].filter(i => m.marquable(i)); m.projeter('dortoir', P); m.vendre(1, P); assert.ok(!m.projet.some(v => v) && P.every(i => !(m.marque[i] & 2)), 'vendre efface le plan');
+});

@@ -61,6 +61,9 @@ export class Decor {
       if (c.type === 13) { let b = c.cases[0], bd = 1e9; for (const i of c.cases) { const d = Math.hypot(m.cx(i) - c.x, m.cy(i) - c.y); if (d < bd) { bd = d; b = i; } } add('idole', m.cx(b), 0, m.cy(b) - .2, 0, 1.15); lum(m.cx(b), m.cy(b), 4.5, [.8, .35, 1.4], .8); }
       if (c.type === 1) { lum(c.x, c.y + 1.9, 7.5, [1.5, .72, .25], 1.1); lum(c.x, c.y - 1.9, 5, COUL[c.f], .8); lum(c.x + 1.9, c.y, 4.5, COUL[c.f], .5); lum(c.x - 1.9, c.y, 4.5, COUL[c.f], .5); }
     }
+    for (const c of m.compos) if (c.prestige && c.f === 1) { // salles de prestige : un candélabre dans chaque angle fermé
+      let n = 0; for (const i of c.cases) { if (!vu(i) || n >= 8) continue; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (plein(i + a) && plein(i + b * w) && m.type[i + a] && m.type[i + b * w]) { const x = m.cx(i) + a * .36, y = m.cy(i) + b * .36; add('cierges', x, 0, y, ha(i) * 6, .8); fl(x, .36, y, .5, 1); lum(m.cx(i), m.cy(i), 3.2, [1.25, .85, .4], .55); n++; break; } }
+    }
     for (const g of m.gueules) if (m.vu[m.idx(g.x, g.y)]) lum(g.x, g.y, 5.5, [1.3, .38, .22], .95);
     for (const e of m.entrees) if (m.vu[m.idx(e.x, e.y)]) { add('portail', e.x, 0, e.y, 0, .8); lum(e.x, e.y, 5, [.5, .8, 1.3], .9); }
     this.ombres(); return this.sources;

@@ -53,8 +53,12 @@ export function matTerrain() {
     if(couche==24.) { float o=smoothstep(.12,.3,al.r-al.b*1.6); al=mix(al,couleur*couleur*(.35+al.r),o*.7); em+=o*.25; }
     vec3 ech=P+Nw*vec3(.34,0.,.34); c=eclairer(al*mix(.25,1.,ao),Nn,P,ech,brill*ao,em);
     if(couche<5.&&couche!=3.) c+=al*vec3(.055,.05,.07); ivec2 ti=ivec2(floor(P.xz-Nw.xz*.3)); int mk=int(texelFetch(marq,clamp(ti,ivec2(0),ivec2(taille)-1),0).r*255.+.5);
+    int pl=mk/16; mk=mk%16;
+    if(pl>0){ vec2 f=fract(P.xz), g2=abs(f-.5); bool ht=N.y>.4; vec3 tc=mix(vec3(.30,.62,1.),teintes[pl]*1.3,.25); float por=(pl==5||pl==6||pl==12||pl==13)?.5:1.; vec3 fu=texture(sols,vec3(P.xz*por,float(pl+5))).rgb; fu*=fu; float li=ht?smoothstep(.022,.0,min(abs(fract(P.x*2.)-.5),abs(fract(P.z*2.)-.5)))*.16:0., b=0.; // plan d'architecte : quadrillage et contour à la couleur de la salle
+      if(ht) for(int k=0;k<4;k++){ ivec2 d=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1); int o=int(texelFetch(marq,clamp(ti+d,ivec2(0),ivec2(taille)-1),0).r*255.+.5)/16; if(o!=pl) b=max(b,smoothstep(.40,.44,dot(f-.5,vec2(d)))); }
+      float tiret=smoothstep(.3,.4,abs(fract((P.x+P.z)*2.-temps*.35)-.5)*1.6+.1); c=ht?mix(c*.5,fu*vec3(.42,.6,.95),.62)+vec3(.012,.035,.075):mix(c,tc*tc*.2,.35); c+=tc*tc*(li+b*(.4+.6*tiret)); v=max(v,.85); }
     if(mk>0 && (N.y>.4||mk%2==1)){ vec2 f=fract(P.xz); if(N.y<.4) f=vec2(fract(P.x*abs(N.z)+P.z*abs(N.x)),fract(P.y*.999)); float b=max(abs(f.x-.5),abs(f.y-.5)), bord=smoothstep(.39,.43,b); 
-      if(mk%2==1){ float ray=smoothstep(.35,.5,abs(fract((P.x+P.z+P.y)*2.5-temps*.45)-.5)); vec3 g=vec3(1.,.62,.16); c=mix(c,c*1.2+g*.10,.6)+g*(bord*.6+ray*.07)*(.75+.25*sin(temps*4.)); v=max(v,.8); }
+      if(mk%2==1&&pl==0){ float ray=smoothstep(.35,.5,abs(fract((P.x+P.z+P.y)*2.5-temps*.45)-.5)); vec3 g=vec3(1.,.62,.16); c=mix(c,c*1.2+g*.10,.6)+g*(bord*.6+ray*.07)*(.75+.25*sin(temps*4.)); v=max(v,.8); }
       if((mk/2)%2==1) { c+=vec3(.12,.9,.25)*(.10+bord*.75); v=max(v,.85);} if((mk/4)%2==1) { c+=vec3(1.,.10,.05)*(.12+bord*.75); v=max(v,.85);} if((mk/8)%2==1) { c+=vec3(1.,.75,.3)*(.05+bord*.6); v=max(v,.85);} }
     float inc=1.-smoothstep(.2,.8,v); vec3 f=sortie(c,v); if(inc>0.) f=mix(f,sortie(al*vec3(.125,.108,.15)*(.55+.45*Nn.y+.5*Nn.x)*(.75+.5*br(P.xz*.45)),1.),inc); // terre inconnue : devinée, jamais éclairée
     sortieC=vec4(f,1.);

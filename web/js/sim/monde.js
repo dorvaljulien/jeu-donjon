@@ -17,6 +17,8 @@ export class Monde {
     this.sante = new Float32Array(n).fill(100); this.filon = new Int16Array(n); this.marque = new Uint8Array(n);
     this.vu = new Uint8Array(n); this.bloc = new Uint8Array(n); this.occup = new Int32Array(n);
     this.stock = new Int16Array(n);       // or posé dans chaque case de coffre
+    this.projet = new Uint8Array(n);      // salle prévue par le joueur : creusée, revendiquée, puis bâtie toute seule
+    this.beau = new Uint8Array(n);        // cases des pièces de prestige
     this.limaces = new Float32Array(n);   // limaces par case de limacière
     this.compoDe = new Int16Array(n).fill(-1); this.compos = []; this.verSalles = 0; this.saleSalles = true;
     this.verTuiles = new Uint32Array(n); this.ver = 1;
@@ -91,11 +93,14 @@ export class Monde {
         const j = pile.pop(); c.cases.push(j); c.x += this.cx(j); c.y += this.cy(j);
         for (const k of this.voisins4(j)) {
           if (this.salle[k] === s && this.proprio[k] === f) { if (this.compoDe[k] < 0) { this.compoDe[k] = c.id; pile.push(k); } }
-          else { bord++; if (this.solide(k) && this.proprio[k] === f) murs++; }
+          else { bord++; if ((this.solide(k) && (this.proprio[k] === f || this.type[k] === T.ROC)) || this.portes.get(k)?.etat === 'pret') murs++; }
         }
       }
-      c.x /= c.cases.length; c.y /= c.cases.length; c.eff = .75 + .5 * (bord ? murs / bord : 0) + Math.min(.25, c.cases.length * .01);
+      c.x /= c.cases.length; c.y /= c.cases.length; c.murs = bord ? murs / bord : 0; c.eff = .75 + .5 * c.murs + Math.min(.25, c.cases.length * .01);
+      c.prestige = s > 2 && s < 15 && c.cases.length >= 9 && c.murs >= .8; c.etoiles = c.prestige ? 3 : c.eff >= 1.05 ? 2 : 1; if (c.prestige) c.eff += .1;
       c.cases.sort((a, b) => a - b); this.compos.push(c);
+      if (c.prestige && f === F.JOUEUR && !c.cases.some(j => this.beau[j])) this.emet('prestige', { f, cle: c.cle, i: c.cases[c.cases.length >> 1], n: c.cases.length });
+      for (const j of c.cases) if (this.beau[j] !== +c.prestige) { this.beau[j] = +c.prestige; this.touche(j); }
     }
   }
   cases(f, cle) { const id = SALLES[cle].id; let s = 0; for (const c of this.compos) if (c.f === f && c.type === id) s += c.cases.length; return s; }
@@ -127,6 +132,7 @@ export class Monde {
   vendre(f, cases) {
     let g = 0, n = 0;
     for (const i of cases) {
+      if (f === F.JOUEUR && this.projet[i]) { this.oublier(i); n++; continue; }
       if (this.proprio[i] !== f) continue;
       const m = this.portes.get(i) || this.pieges.get(i);
       if (m) { g += MACHINES[m.cle].cout * .5; (this.portes.get(i) === m ? this.portes : this.pieges).delete(i); this.objets = this.objets.filter(o => o.plan !== i); this.touche(i); n++; continue; }
@@ -137,6 +143,27 @@ export class Monde {
     if (n) { this.recalculerSalles(); this.crediter(f, Math.floor(g)); this.emet('vendre', { f, n, g, i: cases[0] }); }
     return n;
   }
+  // ---------------------------------------------------------------- plans de salles (joueur)
+  peutProjeter(cle, i) {
+    const s = SALLES[cle]; if (s.fixe || cle === 'pont' || !this.dj[1].salles.includes(cle) || this.vu[i] && (this.salle[i] || this.type[i] === T.GEMME)) return false;
+    return this.marquable(i) || (this.type[i] === T.SOL && !this.portes.has(i) && !this.pieges.has(i));
+  }
+  projeter(cle, cases) {
+    let n = 0; for (const i of cases) { if (!this.peutProjeter(cle, i)) continue; this.projet[i] = SALLES[cle].id; if (this.solide(i) || !this.vu[i]) this.marquer(F.JOUEUR, i); n++; }
+    if (n) this.projetsTick(); return n;
+  }
+  oublier(i) { if (!this.projet[i]) return; this.projet[i] = 0; this.marque[i] &= ~2; this.touche(i); }
+  projetsTick() { // bâtit ce qui est prêt, dans la limite de la caisse ; efface ce qui se révèle impossible
+    const lots = new Map(); let or = this.orTotal(F.JOUEUR), court = 0;
+    for (let i = 0; i < this.n; i++) {
+      const p = this.projet[i]; if (!p) continue; const cle = SALLE_PAR_ID[p].cle;
+      if (this.salle[i] && this.vu[i] || (this.vu[i] && !this.peutProjeter(cle, i))) { this.oublier(i); continue; }
+      if (!this.peutBatir(F.JOUEUR, cle, i)) continue;
+      if (or < SALLES[cle].cout) { court++; continue; } or -= SALLES[cle].cout; if (!lots.has(cle)) lots.set(cle, []); lots.get(cle).push(i);
+    }
+    for (const [cle, l] of lots) { for (const i of l) this.projet[i] = 0; this.batir(F.JOUEUR, cle, l); }
+    if (court && this.t - (this.drap.projetCourt ?? -99) > 80) { this.drap.projetCourt = this.t; this.emet('projetCourt', { n: court }); }
+  }
   // ---------------------------------------------------------------- creusement
   peutMarquer(i) { return this.type[i] >= T.TERRE && this.type[i] <= T.GEMME; }
   // le joueur peut tracer dans l'inconnu : le plan s'efface de lui-même si la case révélée ne se creuse pas
@@ -144,6 +171,7 @@ export class Monde {
   marquer(f, i, on = true) {
     const b = 1 << f; if (f === F.JOUEUR && !this.dj[1].ia ? !this.marquable(i) : !this.peutMarquer(i)) return false;
     const avant = this.marque[i] & b; this.marque[i] = on ? this.marque[i] | b : this.marque[i] & ~b;
+    if (!on && f === F.JOUEUR) this.projet[i] = 0;
     if (!!avant !== on) { this.touche(i); return true; } return false;
   }
   entamer(i, force, f, c) { // un coup de pioche ; renvoie l'or arraché
@@ -251,6 +279,7 @@ export class Monde {
     if (this.fini) return; const dt = 1 / TPS; this.t += dt; this.tick++;
     if (this.saleSalles) this.recalculerSalles();
     if (this.tick % 5 === 1 || this.saleVue) this.majVue();
+    if (this.tick % 5 === 3) this.projetsTick();
     for (const c of this.ents) { c.px = c.x; c.py = c.y; }
     for (const f of [F.JOUEUR, F.RIVAL]) if (this.dj[f]) this.economie(f, dt);
     vaguesTick(this, dt);
@@ -331,7 +360,7 @@ export class Monde {
   sauver() {
     const b = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
     const o = { v: 1, w: this.w, h: this.h, g: this.graine, t: this.t, tick: this.tick, id: this.id, A: {} };
-    for (const k of ['type', 'proprio', 'salle', 'sante', 'filon', 'marque', 'vu', 'bloc', 'stock', 'limaces']) o.A[k] = b(this[k]);
+    for (const k of ['type', 'proprio', 'salle', 'sante', 'filon', 'marque', 'projet', 'vu', 'bloc', 'stock', 'limaces']) o.A[k] = b(this[k]);
     o.ents = this.ents.map(c => { const r = { ...c }; delete r.chemin; delete r.tache; return r; }); o.objets = this.objets; o.portes = [...this.portes.values()]; o.pieges = [...this.pieges.values()];
     o.dj = this.dj; o.main = this.main; o.entrees = this.entrees; o.gueules = this.gueules; o.drap = this.drap; o.vagues = this.vagues; o.vaguesTotal = this.vaguesTotal; o.garnisonTotal = this.garnisonTotal; o.stats = this.stats; o.niveau = this.niveau?.cle; o.obj = this.niveau?.objectifs?.map(x => !!x.fait); o.opts = this.opts; o.infini = this.infini; o.diff = this.diff; o.courrier = this.courrier; o.coffrets = this.coffrets; return o;
   }
@@ -342,6 +371,6 @@ export class Monde {
     for (const x of m.objets) x.porteur = 0;
     for (const p of o.portes) m.portes.set(p.i, p); for (const p of o.pieges) m.pieges.set(p.i, p);
     Object.assign(m, { dj: o.dj, entrees: o.entrees, gueules: o.gueules, drap: o.drap, vagues: o.vagues, vaguesTotal: o.vaguesTotal, garnisonTotal: o.garnisonTotal, stats: o.stats, opts: o.opts, infini: o.infini, diff: o.diff || 1, courrier: o.courrier, coffrets: o.coffrets, main: [], niveau });
-    niveau?.objectifs?.forEach((x, i) => { x.fait = o.obj?.[i]; }); m.recalculerSalles(); m.ver = 2; m.verTuiles.fill(2); return m;
+    niveau?.objectifs?.forEach((x, i) => { x.fait = o.obj?.[i]; }); m.recalculerSalles(); m.evts = []; m.ver = 2; m.verTuiles.fill(2); return m;
   }
 }
