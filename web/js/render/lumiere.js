@@ -1,6 +1,6 @@
 // Carte de lumière du donjon : torches, lave, salles... calculée par tranches, avec ombres des murs.
 import * as THREE from '../../vendor/three.module.js';
-import { T } from '../sim/data.js';
+import { T, code } from '../sim/data.js';
 import { U } from './materiaux.js';
 const S = 3; // texels par case
 export class CarteLumiere {
@@ -25,5 +25,5 @@ export class CarteLumiere {
   }
   ligne(x0, y0, x1, y1) { const m = this.m, d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 2.5), b = m.idx(x1, y1), a = m.idx(x0, y0); for (let k = 1; k < n; k++) { const i = m.idx(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); if (i !== b && i !== a && m.solide(i)) return false; } return true; }
   brume(dt) { const { b, cible, m } = this; let ch = false; const p = Math.max(1, dt * 420 | 0); for (let i = 0; i < m.n; i++) { const c = m.vu[i] === 2 ? 255 : m.vu[i] ? 150 : 0; if (b[i] !== c) { b[i] = b[i] < c ? Math.min(c, b[i] + p) : Math.max(c, b[i] - p); ch = true; } } if (ch) this.bt.needsUpdate = true; }
-  marques(sel) { const { mk, m } = this; let ch = false; for (let i = 0; i < m.n; i++) { let v = (m.marque[i] & 2 ? 1 : 0) | m.projet[i] << 4; if (sel) { const s = sel.get(i); if (s) v = s > 15 ? s | v & 1 : v | s; } if (mk[i] !== v) { mk[i] = v; ch = true; } } if (ch) this.mt.needsUpdate = true; }
+  marques(sel) { const { mk, m } = this; let ch = false; for (let i = 0; i < m.n; i++) { let v = (m.marque[i] & 2 ? 1 : 0) | code(m.projet[i]) << 4; if (sel) { const s = sel.get(i); if (s) v = s > 15 ? s | v & 1 : v | s; } if (mk[i] !== v) { mk[i] = v; ch = true; } } if (ch) this.mt.needsUpdate = true; }
 }

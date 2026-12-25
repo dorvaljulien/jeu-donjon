@@ -6,9 +6,9 @@ import { matDecor } from './materiaux.js';
 import { Squelette } from './acteurs.js';
 const PI = Math.PI, H = PI / 2, ha = (i, k = 0) => { let n = Math.imul(i + 1 + k * 7919, 374761393); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967295; };
 // rayon de l'ombre de contact sous chaque meuble
-const OMBRE = { gemme: .5, torche: 0, champi: .2, ossements: .3, stalag: .3, lit: .56, nid: .5, mannequin: .3, pupitre: .4, etagere: .5, enclume: .32, fourneau: .55, ratelier: .4, brasero: .26, cage: .62, pilori: .24, fauteuil: .42, tombe: .46, table: .44, idole: .55, cloture: 0, portail: 0, banniere: 0, cible: 0, enchaine: .2, cierges: .26, roue: .42, tonneau: .28, sacs: .36, m_brasero: .4, m_statue: .52, m_totem: .42, m_fontaine: .58 };
+const OMBRE = { gemme: .5, torche: 0, champi: .2, ossements: .3, stalag: .3, lit: .56, nid: .5, mannequin: .3, pupitre: .4, etagere: .5, enclume: .32, fourneau: .55, ratelier: .4, brasero: .26, cage: .62, pilori: .24, fauteuil: .42, tombe: .46, table: .44, idole: .55, cloture: 0, portail: 0, banniere: 0, cible: 0, enchaine: .2, cierges: .26, roue: .42, tonneau: .28, sacs: .36, m_brasero: .4, m_statue: .52, m_totem: .42, m_fontaine: .58, gong: .4, poteau: .16, gradin: .5 };
 // lumière d'ambiance propre à chaque salle
-const AMBIANCE = { 3: [1.15, .72, .18], 4: [.95, .42, .2], 5: [.45, .8, .22], 6: [1.15, .38, .16], 7: [.42, .45, 1.15], 8: [1.1, .5, .15], 9: [.6, .72, .85], 10: [.3, .62, .4], 11: [1.1, .3, .75], 12: [.3, .7, .48], 13: [.62, .28, 1.2], 14: [.45, .95, .5] };
+const AMBIANCE = { 3: [1.15, .72, .18], 4: [.95, .42, .2], 5: [.45, .8, .22], 6: [1.15, .38, .16], 7: [.42, .45, 1.15], 8: [1.1, .5, .15], 9: [.6, .72, .85], 10: [.3, .62, .4], 11: [1.1, .3, .75], 12: [.3, .7, .48], 13: [.62, .28, 1.2], 14: [.45, .95, .5], 16: [1.25, .7, .25] };
 // 'banniere:2' : la même tenture, aux couleurs du rival (2) ou des héros (3)
 function teindre(nom) { const [b, f] = nom.split(':'), M = MODELES[b], geo = M.geo.clone(), a = geo.getAttribute('color'), v = a.array, k = a.itemSize; for (let i = 0; i < v.length; i += k) { const [r, g, b] = [v[i], v[i + 1], v[i + 2]]; if (r > g * 1.8 && r > b * 1.8) { v[i] = f === '3' ? g : g * 1.2; v[i + 1] = f === '3' ? r * .5 : r * .75; v[i + 2] = f === '3' ? Math.min(255, r * 1.15) : r * .45; } } return MODELES[nom] = { ...M, geo }; }
 export const COUL = { 0: [.6, .5, .4], 1: [1.0, .56, .22], 2: [.35, .95, .5], 3: [.75, .85, 1.1] };
@@ -54,11 +54,13 @@ export class Decor {
         case 12: pave ? add('tombe', x, 0, y, ha(i) * .3 - .15, 1) : add('ossements', x, .02, y, ha(i) * 6, .9); if (ha(i, 1) < .3) lum(x, y, 3, [.3, .75, .5], .5); break;
         case 13: if (!pave && ha(i, 6) < .55) { const u = ha(i, 7) * .4 - .2, v = ha(i, 9) * .4 - .2; add('cierges', x + u, 0, y + v, ha(i) * 6, .95); fl(x + u, .4, y + v, .45, 0); lum(x, y, 2.6, [1.1, .6, .3], .5); } break;
         case 14: if (!pave) { if (dos && ha(i, 6) < .5) acc('roue', .3); else if (dos) acc('tonneau', .22, .95); } if (pave) { add('table', x, 0, y - .12, ha(i) * 6, .95); lum(x, y, 2.8, [.9, .75, .35], .45); } break;
+        case 16: { const hors = j => m.salle[j] !== 16; if (dos && dos[3]) { if (ha(i, 6) < .72) acc('gradin', .3); } for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (hors(i + a) && hors(i + b * w)) { add('poteau', x + a * .4, 0, y + b * .4, Math.atan2(-a, -b), 1); fl(x + a * .4, .93, y + b * .4, .7, f); lum(x + a * .3, y + b * .3, 3, [1.4, .75, .3], .55); } break; }
       }
     }
     for (const c of m.compos) { if (!c.cases.some(i => vu(i))) continue;
       if (AMBIANCE[c.type]) { const n = c.cases.length, k = Math.max(1, Math.round(n / 9)); for (let q = 0; q < k; q++) { const i = c.cases[Math.floor((q + .5) * n / k)]; if (vu(i)) lum(m.cx(i), m.cy(i), 3.9, AMBIANCE[c.type], .5); } }
       if (c.type === 13) { let b = c.cases[0], bd = 1e9; for (const i of c.cases) { const d = Math.hypot(m.cx(i) - c.x, m.cy(i) - c.y); if (d < bd) { bd = d; b = i; } } add('idole', m.cx(b), 0, m.cy(b) - .2, 0, 1.15); lum(m.cx(b), m.cy(b), 4.5, [.8, .35, 1.4], .8); }
+      if (c.type === 16 && c.cases.length > 5) { const i = c.cases.reduce((a, j) => m.cy(j) < m.cy(a) || m.cy(j) === m.cy(a) && Math.abs(m.cx(j) - c.x) < Math.abs(m.cx(a) - c.x) ? j : a); add('gong', m.cx(i), 0, m.cy(i) - .3, 0, 1); }
       if (c.type === 1) { lum(c.x, c.y + 1.9, 7.5, [1.5, .72, .25], 1.1); lum(c.x, c.y - 1.9, 5, COUL[c.f], .8); lum(c.x + 1.9, c.y, 4.5, COUL[c.f], .5); lum(c.x - 1.9, c.y, 4.5, COUL[c.f], .5); }
     }
     for (const c of m.compos) if (c.prestige && c.f === 1) { // salles de prestige : un candélabre dans chaque angle fermé

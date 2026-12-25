@@ -21,7 +21,11 @@ class Jeu {
     this.X.chargement(.02); try {
       this.S = new Scene(this.cv, { aa: (devicePixelRatio || 1) < 2.5 }); const TOT = 2.96e6; const [, a, b] = await Promise.all([chargerModeles('assets/modeles.json', n => this.X.chargement(Math.min(.75, .05 + n / TOT * .7))), image('assets/sols.webp'), image('assets/reliefs.webp')]); this.X.chargement(.82); const [s, r] = texturesTableau([a, b], 384); U.sols.value = s; U.reliefs.value = r;
     } catch (e) { console.error(e); this.X.erreur(this.S ? 'Le chargement a échoué. La connexion a dû tomber dans un trou.' : 'Votre navigateur refuse la 3D (WebGL 2). Essayez avec Chrome à jour.'); return; }
-    this.H = new Hud(this); this.D = new Gestes(this, this.cv); this.appliquerReglages(); this.taille(); addEventListener('resize', () => this.taille()); this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.sauver(); this.X.erreur('La carte graphique a rendu l’âme. Votre partie est sauvée.'); this.mode = 'mort'; });
+    this.H = new Hud(this); this.D = new Gestes(this, this.cv); this.appliquerReglages(); this.taille(); addEventListener('resize', () => this.taille()); this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.sauver(); if (this.mode !== 'mort') this.avantPerte = this.mode; this.X.erreur('La carte graphique a rendu l’âme. Votre partie est sauvée.'); this.mode = 'mort'; });
+    this.cv.addEventListener('webglcontextrestored', () => setTimeout(() => { // retour de veille : on reprend où l'on en était, en pause
+      if (this.mode !== 'mort' || !this.avantPerte) return; const fin = this.m.fini; this.mode = this.avantPerte; this.avantPerte = null; this.der = 0; this.S.lumiere.mt.needsUpdate = this.S.lumiere.bt.needsUpdate = this.S.lumiere.tex.needsUpdate = true;
+      if (this.mode === 'jeu' && !fin) this.X.pause(); else this.titre();
+    }, 50));
     for (const t of ['visibilitychange', 'pagehide']) document.addEventListener(t, () => { if (document.hidden) { this.sauver(); this.A.pause(true); } else { this.A.pause(false); this.der = 0; } }); addEventListener('pagehide', () => this.sauver());
     nuage.ouvrir((k, v, date) => this.recevoir(k, v, date)); this.X.chargement(.9); await new Promise(r => setTimeout(r, 30)); this.titre(); requestAnimationFrame(t => this.boucle(t));
   }

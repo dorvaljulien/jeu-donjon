@@ -154,6 +154,21 @@ export function placeLibre(m, f, cle, c) {
   }
   return best;
 }
+// Au Cirque, on cherche d'abord un adversaire sans partenaire, sinon deux cases voisines libres
+const libreEn = (m, i) => !m.occup[i] || !m.parId.has(m.occup[i]);
+function rivalDe(m, c, i) { for (const j of m.voisins4(i)) if (m.salle[j] === 16 && !libreEn(m, j)) { const v = m.parId.get(m.occup[j]); if (v !== c && v.f === c.f && v.job === 'arene' && !v.duel && (v.etat === 'va' || v.etat === 'travail')) return v; } return null; }
+const veillee = m => m.vagues[0]?.t < 50 || m.ents.some(e => e.f === F.HEROS && !e.garnison && !e.prison && !e.ko); // pas de duel quand les héros arrivent : on se garde entier
+function placeArene(m, c) {
+  let best = -1, bd = 1e9; for (const s of m.compos) if (s.f === c.f && s.type === 16) {
+    let n = 0; for (const i of s.cases) if (!libreEn(m, i) && m.parId.get(m.occup[i]).etat !== 'public') n++; if (n >= Math.max(2, (s.cases.length >> 2) * 2)) continue;
+    for (const i of s.cases) { if (!libreEn(m, i) || m.bloc[i]) continue; const v = rivalDe(m, c, i); if (!v && !m.voisins4(i).some(j => m.salle[j] === 16 && m.proprio[j] === c.f && libreEn(m, j) && !m.bloc[j])) continue; const d = Math.abs(m.cx(i) - c.x) + Math.abs(m.cy(i) - c.y) - (v ? 60 : 0); if (d < bd) { bd = d; best = i; } }
+  }
+  return best;
+}
+function auSpectacle(m, c) { // place de spectateur, au plus près d'un duel sans gêner
+  let best = -1, bd = 1e9; for (const s of m.compos) if (s.f === c.f && s.type === 16 && s.duels > m.t && s.cases.filter(i => !libreEn(m, i) && m.parId.get(m.occup[i]).etat === 'public').length < s.cases.length * .3) for (const i of s.cases) { if (!libreEn(m, i) || m.bloc[i]) continue; const d = Math.abs(m.cx(i) - c.x) + Math.abs(m.cy(i) - c.y) + m.rng() * 4 + (m.voisins4(i).some(j => m.salle[j] !== 16) ? 0 : 30); if (d < bd) { bd = d; best = i; } }
+  return best;
+}
 function litPour(m, c) {
   const id = SALLES.dortoir.id; if (c.lit >= 0 && m.salle[c.lit] === id && m.proprio[c.lit] === c.f) return c.lit; c.lit = -1;
   const pris = new Set(); for (const e of m.ents) if (e.f === c.f && e.lit >= 0) pris.add(e.lit);
@@ -183,13 +198,14 @@ function decider(m, c) {
   };
   if (besoins()) return;
   const essai = cle => {
-    if (cle === 'cogne' && c.niv >= 5) return false; if (cle === 'archives' && !dj.enCours) return false; if (cle === 'atelier' && !dj.plans2) return false;
-    const p = placeLibre(m, c.f, cle, c); if (p < 0 || !va(m, c, p, 'travail')) return false; occuper(m, c, p); c.job = cle; return true;
+    if (cle === 'cogne' && c.niv >= 5) return false; if (cle === 'arene' && (c.niv < 3 || c.niv >= 8 || c.pv < c.pvMax * .8 || c.fatigue > 60 || m.t < (c.souffle || 0) || veillee(m))) return false; if (cle === 'archives' && !dj.enCours) return false; if (cle === 'atelier' && !dj.plans2) return false;
+    const p = cle === 'arene' ? placeArene(m, c) : placeLibre(m, c.f, cle, c); if (p < 0 || !va(m, c, p, 'travail')) return false; occuper(m, c, p); c.job = cle; c.duel = 0; return true;
   };
   dj.plans2 = [...m.pieges.values(), ...m.portes.values()].some(q => q.f === c.f && q.etat === 'plan');
   if (c.poste && essai(c.poste)) return;
-  for (const cle of d.travail || []) if (essai(cle)) return;
+  for (const cle of d.travail || []) if (essai(cle) || cle === 'cogne' && essai('arene')) return;
   if (m.rng() < .25 && c.humeur < 80) { const p = placeLibre(m, c.f, 'tripot', c); if (p >= 0 && va(m, c, p, 'travail')) { occuper(m, c, p); c.job = 'tripot'; return; } }
+  if (c.humeur < 99 && !d.ouvrier && m.rng() < .8) { const p = auSpectacle(m, c); if (p >= 0 && va(m, c, p, 'public')) { occuper(m, c, p); return; } }
   flaner(m, c);
 }
 function plusProche(m, c) { let b = null, bd = 1e9; for (const e of m.ents) if (hostile(c, e)) { const D = dist(c, e); if (D < bd) { bd = D; b = e; } } return b; }
@@ -204,6 +220,12 @@ function travailler(m, c, dt) {
   const q = s.eff * (.6 + c.humeur / 160) * (1 + .14 * (c.niv - 1)) * (c.gifle > 0 ? 1.4 : 1) * (c.effets.hate > 0 ? 1.4 : 1); c.fatigue += dt * .12;
   switch (c.job) {
     case 'cogne': if (c.niv >= 5) { fin(); break; } if (c.cd <= 0) { c.cd = 1; if (m.depenser(c.f, 1)) { c.coup = m.t; m.gagnerXp(c, 5 * s.eff); m.emet('entraine', { x: c.x, y: c.y, i }); } else { c.t = 0; fin(); } } break;
+    case 'arene': {
+      if (c.niv >= 8 || m.tick % 10 === 0 && veillee(m)) { fin(); break; } let v = c.duel && m.parId.get(c.duel); if (v && (v.duel !== c.id || v.etat !== 'travail' || v.job !== 'arene')) { v = null; c.duel = 0; }
+      if (!v) { v = rivalDe(m, c, i); if (v) { if (v.etat !== 'travail') break; c.duel = v.id; v.duel = c.id; c.cd = .3; v.cd = .3 + def(v).cad * .5; m.emet('duel', { a: c.id, b: v.id, x: (c.x + v.x) / 2, y: (c.y + v.y) / 2 }); } else { c.t -= dt; if (c.t < -9) { c.souffle = m.t + 20; fin(); } break; } }
+      s.duels = m.t + 3; tourner(c, v.x, v.y); if (c.cd > 0) break; c.cd = def(c).cad; c.coup = m.t; m.gagnerXp(c, 9 * s.eff * c.cd); if (c.f === F.JOUEUR) m.stats.passes = (m.stats.passes || 0) + 1;
+      const n = v.pvMax * (.025 + .02 * m.rng()) * Math.min(1.6, Math.max(.7, 1 + (c.niv - v.niv) * .12)); v.pv -= n; m.emet('passe', { id: v.id, k: c.k, x: v.x, y: v.y });
+      if (v.pv < v.pvMax * .5) { m.gagnerXp(c, 45 * s.eff); m.gagnerXp(v, 20 * s.eff); c.humeur = Math.min(100, c.humeur + 8); m.emet('duelFini', { id: c.id, nom: c.nom, k: c.k, vaincu: v.nom, x: c.x, y: c.y, f: c.f }); v.duel = c.duel = 0; liberer(m, v); v.etat = 'libre'; v.t = .8; c.souffle = m.t + 8; fin(); } break; }
     case 'archives': if (!dj.enCours) { fin(); break; } m.avancerRecherche(c.f, 1.5 * q * dt); m.gagnerXp(c, .5 * dt); if (m.tick % 25 === c.id % 25) m.emet('etudie', { x: c.x, y: c.y }); break;
     case 'atelier': { let p = null; for (const M of [m.portes, m.pieges]) for (const x of M.values()) if (x.f === c.f && x.etat === 'plan' && (!p || x.prog > p.prog)) p = x; if (!p) { fin(); break; }
       p.prog += 3.2 * q * dt; m.gagnerXp(c, .7 * dt); if (c.cd <= 0) { c.cd = .9; c.coup = m.t; m.emet('forge', { x: c.x, y: c.y }); }
@@ -218,7 +240,7 @@ function travailler(m, c, dt) {
   if (m.tick % 10 === c.id % 10 && c.etat === 'travail') { const recent = c.ordre && m.t - c.ordre < 25; if (c.du > 0 && m.t > (c.duT || 0) || (!recent && (c.faim > 72 && !def(c).sansFaim || c.fatigue > 85 || c.humeur < 30 && c.job !== 'tripot' && c.job !== 'autel')) || dj.ralliement || (dj.alarme && dj.alarme.fin > m.t)) fin(); }
 }
 
-export function alerter(m, f, x, y, duree = 8) { const d = m.dj[f]; if (!d) return; if (!d.alarme || d.alarme.fin < m.t) m.emet('alerte', { f, x, y }); d.alarme = { x, y, fin: m.t + duree }; for (const c of m.monstres(f)) if (['travail', 'flane', 'va'].includes(c.etat) && Math.hypot(c.x - x, c.y - y) < 26 && c.pv > c.pvMax * .35) { liberer(m, c); c.etat = 'libre'; c.t = 0; } }
+export function alerter(m, f, x, y, duree = 8) { const d = m.dj[f]; if (!d) return; if (!d.alarme || d.alarme.fin < m.t) m.emet('alerte', { f, x, y }); d.alarme = { x, y, fin: m.t + duree }; for (const c of m.monstres(f)) if (['travail', 'flane', 'va', 'public'].includes(c.etat) && Math.hypot(c.x - x, c.y - y) < 26 && c.pv > c.pvMax * .35) { liberer(m, c); c.etat = 'libre'; c.t = 0; } }
 
 export function iaTick(m, c, dt) {
   const d = def(c); effetsTick(m, c, dt); c.anim = null;
@@ -255,6 +277,9 @@ export function iaTick(m, c, dt) {
     case 'dort': c.fatigue = Math.max(0, c.fatigue - 7 * dt); if (m.tick % 10 === c.id % 10) { c.pv = Math.min(c.pvMax, c.pv + c.pvMax * .045); if (c.fatigue < 1 && c.pv >= c.pvMax * .97 || m.salle[c.but] !== 4 || c.faim > 95) { c.etat = 'libre'; c.t = 0; } if (m.tick % 40 === c.id % 40) m.emet('ronfle', { x: c.x, y: c.y, id: c.id }); } break;
     case 'paie': { const p = c.du; if (m.depenser(c.f, p)) { c.du = 0; c.humeur = Math.min(100, c.humeur + 10); m.emet('paye', { id: c.id, n: p, x: c.x, y: c.y, f: c.f }); } else { c.humeur = Math.max(0, c.humeur - 14); c.duT = m.t + 35; m.emet('impaye', { id: c.id, f: c.f, k: c.k, x: c.x, y: c.y }); } c.etat = 'libre'; c.t = .4; break; }
     case 'travail': travailler(m, c, dt); break;
+    case 'public': { const s = m.compo(m.idx(c.x, c.y)); if (!s || s.type !== 16 || s.f !== c.f || !(s.duels > m.t) || c.faim > 80 && !d.sansFaim || m.dj[c.f].ralliement || m.dj[c.f].alarme?.fin > m.t) { liberer(m, c); c.etat = 'libre'; c.t = .3; break; }
+      let v = null, b = 1e9; for (const j of s.cases) { const e = m.occup[j] && m.parId.get(m.occup[j]); if (e && e.duel) { const D = dist(c, e); if (D < b) { b = D; v = e; } } } if (v) tourner(c, v.x, v.y); c.anim = 'acclame';
+      c.humeur = Math.min(100, c.humeur + 2.2 * s.eff * dt); if (m.tick % 40 === c.id % 40) { m.crediter(c.f, 1 + (m.rng() * 2 | 0)); m.emet('bravo', { id: c.id, x: c.x, y: c.y }); } if (c.humeur >= 100 && m.rng() < dt * .08) { liberer(m, c); c.etat = 'libre'; c.t = 0; } break; }
     case 'part': { const r = suivre(m, c, dt); if (c.humeur > 35) { c.etat = 'libre'; c.t = 0; break; } if (r === 1) { m.emet('parti', { id: c.id, nom: c.nom, k: c.k, f: c.f }); m.retirer(c); } else if (r < 0) c.etat = 'libre'; break; }
     default: c.etat = 'libre'; c.t = 0;
   }

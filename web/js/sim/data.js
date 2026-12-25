@@ -21,10 +21,13 @@ export const SALLES = {
   fosse: { id: 12, nom: 'Fosse commune', cout: 150, couleur: '#5c7a5a', desc: "On y jette les morts. Quatre bien tassés, et un Comte Blafard s'en extirpe, vexé.", touche: 'Cadavres, Comtes' },
   autel: { id: 13, nom: 'Autel des plaintes', cout: 200, couleur: '#8a3fd1', desc: "Les monstres s'y lamentent en chœur : cela produit de la braise et leur fait un bien fou.", touche: 'Braise et moral' },
   tripot: { id: 14, nom: 'Tripot', cout: 160, couleur: '#2f9e79', desc: 'Remonte le moral et récupère une partie des salaires. La maison gagne toujours : la maison, c’est vous.', touche: 'Moral et recettes' },
+  arene: { id: 16, nom: 'Cirque', cout: 170, couleur: '#d9822b', desc: "Dès le niveau 3, vos monstres s'y affrontent deux par deux, jusqu'au niveau 8. Le public paie sa place et repart heureux.", touche: 'Duels et public' },
   pont: { id: 15, nom: 'Pont', cout: 45, couleur: '#8d6b45', desc: "Se pose sur l'eau ou la lave, à partir d'une rive à vous. Garanti sans garde-corps.", touche: 'Franchit eau et lave' },
 };
 export const SALLE_PAR_ID = [];
 for (const k in SALLES) { SALLES[k].cle = k; SALLE_PAR_ID[SALLES[k].id] = SALLES[k]; }
+export const estPiece = id => id > 2 && id !== 15; // une vraie salle : ni la Chaudière, ni la Gueule, ni un pont
+export const code = id => id === 16 ? 2 : id; // numéro sur 4 bits pour les textures de repérage
 export const OR_PAR_CASE = 250;
 
 // ---------------------------------------------------------------- CRÉATURES
@@ -120,7 +123,7 @@ for (const k in SORTS) SORTS[k].cle = k;
 
 // Recherche : points nécessaires
 export const RECHERCHE = {
-  'salle:garde': 140, 'salle:atelier': 180, 'salle:cogne': 140, 'salle:oubliettes': 220, 'salle:persuasion': 320, 'salle:fosse': 260, 'salle:autel': 340, 'salle:tripot': 260, 'salle:pont': 120,
+  'salle:garde': 140, 'salle:atelier': 180, 'salle:cogne': 140, 'salle:oubliettes': 220, 'salle:persuasion': 320, 'salle:fosse': 260, 'salle:autel': 340, 'salle:tripot': 260, 'salle:arene': 300, 'salle:pont': 120,
   'sort:ralliement': 120, 'sort:soin': 160, 'sort:eclair': 220, 'sort:oeil': 140, 'sort:celerite': 200, 'sort:terreur': 260, 'sort:huissier': 700,
   'machine:alarme': 100, 'machine:gaz': 180, 'machine:gel': 200, 'machine:crachefeu': 260, 'machine:ressort': 220, 'machine:rocher': 280, 'machine:foudre': 380, 'machine:fer': 180, 'machine:secrete': 240, 'machine:runique': 340,
 };

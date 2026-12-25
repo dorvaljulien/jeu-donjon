@@ -1,11 +1,11 @@
 // Géométrie du donjon, par morceaux de 8 x 8 cases, reconstruits quand une case change.
 import * as THREE from '../../vendor/three.module.js';
-import { T, F, SALLE_PAR_ID } from '../sim/data.js';
+import { T, F, SALLE_PAR_ID, estPiece, code } from '../sim/data.js';
 import { COUCHES, PORTEE, EAU, LAVE, U, matTerrain } from './materiaux.js';
 const C = 8, ID = {}; COUCHES.forEach((c, i) => ID[c] = i); const SP = COUCHES.map(c => 1 / (PORTEE[c] || 1));
 const h3 = (x, y, z) => { let n = Math.imul(Math.round(x * 97) | 0, 374761393) ^ Math.imul(Math.round(y * 89) | 0, 668265263) ^ Math.imul(Math.round(z * 101) | 0, 1274126177); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967295 - .5; };
 export class Terrain {
-  constructor(m, scene) { this.m = m; this.mat = matTerrain(); SALLE_PAR_ID.forEach((s, i) => { if (s?.couleur) { const k = new THREE.Color(s.couleur), g = (k.r + k.g + k.b) / 3; U.teintes.value[i].set(k.r * .8 + g * .2, k.g * .8 + g * .2, k.b * .8 + g * .2); } }); this.groupe = new THREE.Group(); scene.add(this.groupe); this.cw = Math.ceil(m.w / C); this.ch = Math.ceil(m.h / C); this.mc = []; this.ver = new Uint32Array(this.cw * this.ch); this.sale = new Set(); for (let i = 0; i < this.cw * this.ch; i++) { this.mc.push(null); this.sale.add(i); } this.vus = new Uint32Array(m.n).fill(0); this.dv = 0; }
+  constructor(m, scene) { this.m = m; this.mat = matTerrain(); SALLE_PAR_ID.forEach((s, i) => { if (s?.couleur) { const k = new THREE.Color(s.couleur), g = (k.r + k.g + k.b) / 3; U.teintes.value[code(i)].set(k.r * .8 + g * .2, k.g * .8 + g * .2, k.b * .8 + g * .2); } }); this.groupe = new THREE.Group(); scene.add(this.groupe); this.cw = Math.ceil(m.w / C); this.ch = Math.ceil(m.h / C); this.mc = []; this.ver = new Uint32Array(this.cw * this.ch); this.sale = new Set(); for (let i = 0; i < this.cw * this.ch; i++) { this.mc.push(null); this.sale.add(i); } this.vus = new Uint32Array(m.n).fill(0); this.dv = 0; }
   solideVu(x, y) { const m = this.m; if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const i = y * m.w + x; return !m.vu[i] || m.solide(i); }
   lisse(x, y) { const m = this.m; if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; const i = y * m.w + x; return m.solide(i) && m.vu[i] && m.type[i] === T.TERRE && m.proprio[i] > 0; }
   maj(ms = 4, tout = false) {
@@ -32,8 +32,8 @@ export class Terrain {
       const lis = vu && t === T.TERRE && f > 0, c = !vu ? ID.dessus : lis ? (f === F.HEROS ? ID.solheros : ID.hautmur) : t === T.OR ? ID.or : t === T.GEMME ? ID.gemme : t === T.ROC ? ID.roc : ID.dessus, sp = SP[c], G = lis ? [0, 1] : [0, .33, .67, 1], n = G.length - 1;
       this.grille(B, n, n, (a, b) => { const p = this.dessus(x + G[a], y + G[b]); this.s(B, p.x, p.y, p.z, p.nx, 1, p.nz, p.x * sp, p.z * sp, c, 1); });
       if (!vu) return; const cm = lis ? (f === F.HEROS ? ID.murheros : ID.mur) : t === T.OR ? ID.or : t === T.GEMME ? ID.gemme : t === T.ROC ? ID.roc : ID.terre;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (this.solideVu(x + dx, y + dz)) continue; const j = i + dx + dz * m.w, sa = m.salle[j]; let q = cm; // les murs s'habillent selon la pièce qu'ils bordent
-        if (cm === ID.mur && m.proprio[j] === f) { if (sa > 2 && sa < 15) q = ID.murlambris; else if (!sa && h3(x, dx + 5, y + dz * 3) > .38) q = ID.mursculpte; } this.cote(B, x, y, dx, dz, q, lis, sa); } return;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (this.solideVu(x + dx, y + dz)) continue; const j = i + dx + dz * m.w, sa = code(m.salle[j]); let q = cm; // les murs s'habillent selon la pièce qu'ils bordent
+        if (cm === ID.mur && m.proprio[j] === f) { if (estPiece(m.salle[j])) q = ID.murlambris; else if (!sa && h3(x, dx + 5, y + dz * 3) > .38) q = ID.mursculpte; } this.cote(B, x, y, dx, dz, q, lis, sa); } return;
     }
     if (t === T.EAU || t === T.LAVE) {
       const c = t === T.EAU ? EAU : LAVE; this.grille(B, 1, 1, (a, b) => this.s(B, x + a, -.22, y + b, 0, 1, 0, 0, 0, c, 1));
@@ -42,8 +42,8 @@ export class Terrain {
       return;
     }
     const s = SALLE_PAR_ID[m.salle[i]], c = s && !s.fixe && ID[s.cle] !== undefined ? ID[s.cle] : f === F.HEROS ? ID.solheros : f ? ((x * 2 + y) % 5 === 0 ? ID.dallesceau : h3(x, 11, y) > .3 ? ID.dallefendue : ID.dalle) : ID.sol, sp = SP[c], G = [0, .2, .8, 1], plein = (a, b) => this.solideVu(x + a, y + b), brut = c === ID.sol;
-    this.grille(B, 3, 3, (a, b) => { const X = x + G[a], Z = y + G[b]; let ao = 1; const ax = a === 0 ? -1 : a === 3 ? 1 : 0, az = b === 0 ? -1 : b === 3 ? 1 : 0; if (ax && plein(ax, 0)) ao -= .55; if (az && plein(0, az)) ao -= .55; if (ax && az && ao === 1 && plein(ax, az)) ao -= .45; const j = brut ? h3(X, 5, Z) * .07 * (ax || az ? .5 : 1) : 0; this.s(B, X, j - (brut ? .02 : 0), Z, h3(X, 2, Z) * (brut ? .3 : 0), 1, h3(Z, 4, X) * (brut ? .3 : 0), X * sp, Z * sp, c, Math.max(.2, ao), s && !s.fixe ? m.salle[i] : 0); });
-    if (s && !s.fixe) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = i + dx + dz * m.w; if (m.salle[j] === m.salle[i] && m.proprio[j] === f) continue; const X = x + .5 + dx * .47, Z = y + .5 + dz * .47; this.boite(B, X, .018, Z, dz ? .5 : .03, .018, dx ? .5 : .03, m.beau[i] || ['coffre', 'archives', 'tripot', 'persuasion', 'autel'].includes(s.cle) ? ID.coffre : s.cle === 'atelier' ? ID.atelier : s.cle === 'garde' || s.cle === 'oubliettes' ? ID.garde : ID.pont, .3); }
+    this.grille(B, 3, 3, (a, b) => { const X = x + G[a], Z = y + G[b]; let ao = 1; const ax = a === 0 ? -1 : a === 3 ? 1 : 0, az = b === 0 ? -1 : b === 3 ? 1 : 0; if (ax && plein(ax, 0)) ao -= .55; if (az && plein(0, az)) ao -= .55; if (ax && az && ao === 1 && plein(ax, az)) ao -= .45; const j = brut ? h3(X, 5, Z) * .07 * (ax || az ? .5 : 1) : 0; this.s(B, X, j - (brut ? .02 : 0), Z, h3(X, 2, Z) * (brut ? .3 : 0), 1, h3(Z, 4, X) * (brut ? .3 : 0), X * sp, Z * sp, c, Math.max(.2, ao), s && !s.fixe ? code(m.salle[i]) : 0); });
+    if (s && !s.fixe) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = i + dx + dz * m.w; if (m.salle[j] === m.salle[i] && m.proprio[j] === f) continue; const X = x + .5 + dx * .47, Z = y + .5 + dz * .47; this.boite(B, X, .018, Z, dz ? .5 : .03, .018, dx ? .5 : .03, m.beau[i] || ['coffre', 'archives', 'tripot', 'persuasion', 'autel', 'arene'].includes(s.cle) ? ID.coffre : s.cle === 'atelier' ? ID.atelier : s.cle === 'garde' || s.cle === 'oubliettes' ? ID.garde : ID.pont, .3); }
   }
   boite(B, x, y, z, hx, hy, hz, c, e) { const f = (n, a, b) => { const k = B.p.length / 3; for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = [x + n[0] * hx + a[0] * u * hx + b[0] * v * hx, y + n[1] * hy + a[1] * u * hy + b[1] * v * hy, z + n[2] * hz + a[2] * u * hz + b[2] * v * hz]; this.s(B, ...p, ...n, (p[0] + p[1]) * e * 3, (p[2] + p[1]) * e * 3, c, 1); } B.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }; f([0, 1, 0], [0, 0, 1], [1, 0, 0]); f([1, 0, 0], [0, 1, 0], [0, 0, 1]); f([-1, 0, 0], [0, 0, 1], [0, 1, 0]); f([0, 0, 1], [1, 0, 0], [0, 1, 0]); f([0, 0, -1], [0, 1, 0], [1, 0, 0]); }
   cote(B, x, y, dx, dz, c, lis, piece = 0) {

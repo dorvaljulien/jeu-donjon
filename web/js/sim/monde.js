@@ -1,5 +1,5 @@
 // Le monde simulé : grille, salles, économie, objets, sauvegarde. Aucun rendu ici.
-import { T, F, TPS, SALLES, SALLE_PAR_ID, OR_PAR_CASE, CREATURES, MACHINES, MONUMENTS, SORTS, RECHERCHE, multPv, xpPour, nomAleatoire } from './data.js';
+import { T, F, TPS, estPiece, SALLES, SALLE_PAR_ID, OR_PAR_CASE, CREATURES, MACHINES, MONUMENTS, SORTS, RECHERCHE, multPv, xpPour, nomAleatoire } from './data.js';
 import { Chemins } from './chemin.js';
 import { iaTick, blesser, soigner, lancerProjectiles, liberer } from './ia.js';
 import { larbinTick, libererTache } from './larbins.js';
@@ -99,7 +99,7 @@ export class Monde {
         }
       }
       c.x /= c.cases.length; c.y /= c.cases.length; c.murs = bord ? murs / bord : 0; c.eff = .75 + .5 * c.murs + Math.min(.25, c.cases.length * .01);
-      c.prestige = s > 2 && s < 15 && c.cases.length >= 9 && c.murs >= .8; c.etoiles = c.prestige ? 3 : c.eff >= 1.05 ? 2 : 1; if (c.prestige) c.eff += .1;
+      c.prestige = estPiece(s) && c.cases.length >= 9 && c.murs >= .8; c.etoiles = c.prestige ? 3 : c.eff >= 1.05 ? 2 : 1; if (c.prestige) c.eff += .1;
       c.cases.sort((a, b) => a - b); this.compos.push(c);
       if (c.prestige && f === F.JOUEUR && !c.cases.some(j => this.beau[j])) this.emet('prestige', { f, cle: c.cle, i: c.cases[c.cases.length >> 1], n: c.cases.length });
       for (const j of c.cases) if (this.beau[j] !== +c.prestige) { this.beau[j] = +c.prestige; this.touche(j); }
@@ -238,7 +238,7 @@ export class Monde {
     if (c.prison) { c.etat = 'prison'; c.t = 0; if (this.salle[i] === 11) { c.persuade = c.persuade || 0; } }
     else {
       c.etat = 'pose'; const trav = CREATURES[c.k].travail;
-      if (c.k !== 'larbin') c.poste = s && trav && trav.includes(s.cle) ? s.cle : s && ['limaciere', 'dortoir', 'tripot', 'autel'].includes(s.cle) ? c.poste : null;
+      if (c.k !== 'larbin') c.poste = s && trav && (trav.includes(s.cle) || s.cle === 'arene' && trav.includes('cogne')) ? s.cle : s && ['limaciere', 'dortoir', 'tripot', 'autel'].includes(s.cle) ? c.poste : null;
       c.envie = s ? s.cle : null; c.ordre = this.t;
     }
     this.emet('deposer', { id: c.id, x, y }); return true;

@@ -34,3 +34,12 @@ test('salles oubliées : enfouies, découvertes une fois, à qui les revendique'
     const m2 = Monde.charger(JSON.parse(JSON.stringify(m.sauver())), retrouver(m.sauver())); for (let k = 0; k < 30; k++) m2.pas(); assert.equal(m2.evts.filter(e => e.t === 'vestige').length, 0); }
   assert.ok(n >= 12, 'assez de vestiges : ' + n);
 });
+
+test('Cirque : duels par paires, niveau 8 au plus, personne n’y meurt, trêve avant l’assaut', () => {
+  const m = ouvrirBac({ graine: 4, taille: 34, or: 1, heros: 0, force: 18, depart: 1, bourse: 9000, rival: 0 }), h = m.dj[1].coeur, w = m.w, x0 = Math.floor(h.x) + 3, y0 = Math.floor(h.y) - 2, L = [];
+  for (let y = y0; y < y0 + 4; y++) for (let x = x0; x < x0 + 5; x++) { const i = y * w + x; m.poser(i, 4); m.proprio[i] = 1; m.pieges.delete(i); L.push(i); } assert.equal(m.batir(1, 'arene', L), L.length);
+  for (const c of [...m.ents]) if (c.k !== 'larbin') m.retirer(c); const G = [0, 1, 2, 3].map(k => { const c = m.creer('grognard', 1, x0 + 1 + k, y0 + 1.5, 6); c.etat = 'libre'; return c; }); G[0].niv = 8;
+  let duels = 0; for (let k = 0; k < 1500; k++) { m.pas(); for (const c of G) { c.faim = c.fatigue = 0; c.humeur = 80; if (c.duel) { const v = m.parId.get(c.duel); assert.ok(Math.hypot(v.x - c.x, v.y - c.y) < 2.6); assert.notEqual(c, G[0]); } } duels += m.evts.filter(e => e.t === 'duel').length; m.evts.length = 0; }
+  assert.ok(duels >= 1, 'duels : ' + duels); assert.ok(G.every(c => !c.mort && c.pv > c.pvMax * .4)); assert.ok(G.slice(1).some(c => c.xp > 0 || c.niv > 6));
+  const s = JSON.parse(JSON.stringify(m.sauver())), m2 = Monde.charger(s, retrouver(s)); for (let k = 0; k < 100; k++) m2.pas(); m.vagues = [{ t: 45, heros: [] }]; for (let k = 0; k < 20; k++) m.pas(); assert.ok(!G.some(c => c.etat === 'travail' && c.job === 'arene'));
+});

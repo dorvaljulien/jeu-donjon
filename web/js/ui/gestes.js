@@ -1,5 +1,5 @@
 // Les doigts : glisser, pincer, toucher, appuyer longtemps, gifler, tracer un rectangle.
-import { T, F, SALLES, SORTS, MACHINES, MONUMENTS, PORTES, CREATURES } from '../sim/data.js';
+import { T, F, code, SALLES, SORTS, MACHINES, MONUMENTS, PORTES, CREATURES } from '../sim/data.js';
 const LONG = 380, SEUIL = 10;
 
 export class Gestes {
@@ -50,7 +50,7 @@ export class Gestes {
   apercu() {
     const g = this.g, m = this.j.m, s = new Map(), L = this.cases(g); g.n = 0; g.cout = 0; g.ok = [];
     if (g.q === 'creuser') for (const i of L) { if (m.marquable(i)) { s.set(i, g.on ? 8 : 4); g.n++; g.ok.push(i); } }
-    else if (g.q === 'salle' && g.plan) { const S = SALLES[g.cle]; for (const i of L) if (m.peutProjeter(g.cle, i)) { s.set(i, S.id << 4); g.n++; g.cout += S.cout; g.ok.push(i); } else s.set(i, 4); }
+    else if (g.q === 'salle' && g.plan) { const S = SALLES[g.cle]; for (const i of L) if (m.peutProjeter(g.cle, i)) { s.set(i, code(S.id) << 4); g.n++; g.cout += S.cout; g.ok.push(i); } else s.set(i, 4); }
     else if (g.q === 'salle') {
       const c = SALLES[g.cle].cout, or = m.orTotal(1); let ok = new Set(L.filter(i => m.peutBatir(1, g.cle, i))); if (g.cle === 'pont') { const file = [...ok], dans = new Set(L); while (file.length) for (const k of m.voisins4(file.pop())) if (dans.has(k) && !ok.has(k) && !m.salle[k] && (m.type[k] === T.EAU || m.type[k] === T.LAVE)) { ok.add(k); file.push(k); } }
       for (const i of L) if (ok.has(i) && g.cout + c <= or) { s.set(i, 2); g.n++; g.cout += c; g.ok.push(i); } else { s.set(i, 4); if (ok.has(i)) g.court = true; }
