@@ -29,9 +29,13 @@ export function herosTick(m, c, dt) {
   if (c.prison || c.ko) return iaTick(m, c, dt); const d = CREATURES[c.k]; effetsTick(m, c, dt); c.anim = null;
   if (c.retard > 0) { c.retard -= dt; return; }
   if (c.effets.peur > 0) { c.etat = c.garnison ? 'garnison' : 'mission'; return fuir(m, c, dt); }
+  if (c.garnison) { // une garnison ne poursuit pas jusqu'à la Chaudière : au-delà de 11 cases, elle rentre au poste en reprenant son souffle
+    const D = Math.hypot(c.gx - c.x, c.gy - c.y); if (D > 11 && !c.repli) { c.repli = 1; c.etat = 'garnison'; c.cible = 0; c.chemin = null; } else if (c.repli && D < 3) c.repli = 0;
+    if (c.repli) { c.etat = 'garnison'; c.pv = Math.min(c.pvMax, c.pv + c.pvMax * .02 * dt); if (!c.chemin && !aller(m, c, c.gx, c.gy, { perce: true })) { c.repli = 0; return; } if (suivre(m, c, dt) !== 0) c.chemin = null; return; }
+  }
   if (c.etat === 'combat') { if (!combat(m, c, dt)) { c.etat = c.garnison ? 'garnison' : c.butinVole ? 'filer' : 'mission'; c.chemin = null; } return; }
   if (!(c.effets.repli > 0) && m.tick % 4 === c.id % 4 && c.etat !== 'filer') {
-    const e = chercherEnnemi(m, c, d.voleur ? 2 : c.garnison ? 5.5 : 4.6); if (e && !(d.voleur && e.k === 'larbin')) { c.etat = 'combat'; c.cible = e.id; c.chemin = null; if (c.garnison) for (const a of m.ents) if (a.garnison && a.f === c.f && a.etat === 'garnison' && dist(a, c) < 5) { a.etat = 'combat'; a.cible = e.id; } return; }
+    const e = chercherEnnemi(m, c, d.voleur ? 2 : c.garnison ? 5.5 : 4.6); if (e && !(d.voleur && e.k === 'larbin')) { c.etat = 'combat'; c.cible = e.id; c.chemin = null; if (c.garnison) for (const a of m.ents) if (a.garnison && !a.repli && a.f === c.f && a.etat === 'garnison' && dist(a, c) < 5) { a.etat = 'combat'; a.cible = e.id; } return; }
   }
   if (c.garnison) { // tient sa position
     if (c.etat !== 'garnison') c.etat = 'garnison'; if (Math.hypot(c.gx - c.x, c.gy - c.y) > .4) { if (!c.chemin && !aller(m, c, c.gx, c.gy, { perce: true })) return; if (suivre(m, c, dt) !== 0) c.chemin = null; } else { c.pv = Math.min(c.pvMax, c.pv + c.pvMax * .01 * dt); if (m.rng() < .01) c.dir = m.rng() * 6.28; } return;

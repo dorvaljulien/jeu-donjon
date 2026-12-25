@@ -262,7 +262,11 @@ export class Monde {
   economie(f, dt) {
     const d = this.dj[f]; let terr = 0; if (this.tick % 10 === 0 || d.terr === undefined) { for (let i = 0; i < this.n; i++) if (this.proprio[i] === f && !this.solide(i)) terr++; d.terr = terr; }
     d.gen = Math.max(.5, 3 + d.terr * .028 - this.larbins(f).length * .12); d.braise = Math.min(d.braiseMax, d.braise + d.gen * dt);
-    if (d.ralliement) { d.braise -= 1.5 * dt; if (d.braise <= 0) { d.braise = 0; d.ralliement = null; this.emet('ralliementFin', { f }); } }
+    if (d.ralliement) { d.braise -= 1.5 * dt; if (d.braise <= 0) { d.braise = 0; d.ralliement = null; this.emet('ralliementFin', { f }); }
+        else if (this.tick % 10 === 0) { // l'étendard tombe quand sa troupe est morte : sans cela, chaque recrue irait y mourir seule
+          const r = d.ralliement, l = this.monstres(f), D = l.reduce((s, c) => Math.min(s, Math.hypot(c.x - r.x, c.y - r.y)), 1e9);
+          if (D < 7) r.tenu = true; else if (r.tenu && D > 13 && l.length < 6) { d.ralliement = null; this.emet('ralliementSeul', { f, x: r.x, y: r.y }); }
+        } }
     if (d.coeur.pv < d.coeur.max && this.t - (d.coeur.touche || -99) > 12) d.coeur.pv = Math.min(d.coeur.max, d.coeur.pv + 3 * dt);
     // limaces
     for (const c of this.compos) if (c.f === f && c.type === 5) for (const i of c.cases) if (this.limaces[i] < 1.99) this.limaces[i] = Math.min(1.99, this.limaces[i] + dt * .022 * c.eff);
