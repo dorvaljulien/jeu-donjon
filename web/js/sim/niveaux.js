@@ -2,6 +2,7 @@
 import { T, F, SALLES, SORTS, MACHINES, CREATURES } from './data.js';
 import { Carte, carteAleatoire } from './cartes.js';
 import { initRival } from './rival.js';
+import { cacher } from './courrier.js';
 const S1 = ['coffre', 'dortoir', 'limaciere'], C1 = ['pyrelle', 'grognard'];
 const nb = (m, k) => m.cases(1, k), pop = m => m.monstres(1).length;
 const fin = (c, d) => { const m = c.m, j = m.dj[1]; Object.assign(j, { salles: [...d.salles], sorts: [...d.sorts], machines: [...(d.machines || [])], recherche: [...(d.recherche || [])] }); if (d.pop) j.popMax = d.pop; m.vagues = (d.vagues || []).map(v => ({ ...v })); m.vaguesTotal = m.vagues.length; return m; };
@@ -83,20 +84,21 @@ export const NIVEAUX = [
 NIVEAUX.forEach((n, i) => n.num = i + 1);
 
 function script(L) { return m => { if (L.suite) L.suite(m); const d = m.drap; d.cons = d.cons || 0; const c = L.conseils?.[d.cons]; if (c && m.t > (d.consT || 0) && c[0](m)) { d.cons++; d.consT = m.t + 9; m.emet('dit', { txt: c[1], montre: c[2] }); } }; }
+const SURPRISES = { n2: 1, n3: 2, n4: 2, n5: 2, n6: 3, n7: 3, n8: 3, n9: 2, n10: 4 }; // coffrets cachés par mission
 export const DURETE = { n1: .8, n2: 1.1, n3: 1.35, n4: 1.45, n5: 1.35, n6: 1.55, n7: 1.35, n8: 1.75, n9: 1.65, n10: 1.7 };
-export function ouvrirNiveau(cle, diff = 1) { const L = NIVEAUX.find(n => n.cle === cle), m = L.carte(); m.durcir((globalThis.process?.env?.DUR ? +process.env.DUR : DURETE[cle]) * diff); m.niveau = preparer(L); m.niveau.objectifs.forEach(o => o.fait = false); return m; }
+export function ouvrirNiveau(cle, diff = 1) { const L = NIVEAUX.find(n => n.cle === cle), m = L.carte(); m.durcir((globalThis.process?.env?.DUR ? +process.env.DUR : DURETE[cle]) * diff); cacher(m, SURPRISES[cle] || 0); m.courrier = L.num > 2; m.niveau = preparer(L); m.niveau.objectifs.forEach(o => o.fait = false); return m; }
 export function preparer(L) { return { ...L, objectifs: L.objectifs.map(o => ({ ...o })), script: script(L) }; }
 
 // ---------------------------------------------------------------- bac à sable
 export const OPTIONS = {
   taille: { nom: 'Terrain', choix: [['Studio', 34], ['Trois pièces', 44], ['Domaine', 58]], def: 1 }, or: { nom: 'Filons', choix: [['Avares', .6], ['Corrects', 1], ['Indécents', 1.8]], def: 1 }, heros: { nom: 'Héros', choix: [['Jamais', 0], ['Rares', 170], ['Réguliers', 110], ['Sans gêne', 65]], def: 2 },
-  force: { nom: 'Leur niveau', choix: [['Amateurs', 8], ['Sérieux', 18], ['Fanatiques', 30]], def: 1 }, depart: { nom: 'Départ', choix: [['Tout à rechercher', 0], ['Tout débloqué', 1]], def: 1 }, bourse: { nom: 'Bourse', choix: [['Vide-poches', 1500], ['Confortable', 5000], ['Héritage', 20000]], def: 1 }, rival: { nom: 'Voisin', choix: [['Aucun', 0], ['Gravelot junior', 1], ['Gravelot père', 2]], def: 0 },
+  force: { nom: 'Leur niveau', choix: [['Amateurs', 8], ['Sérieux', 18], ['Fanatiques', 30]], def: 1 }, depart: { nom: 'Départ', choix: [['Tout à rechercher', 0], ['Tout débloqué', 1]], def: 1 }, bourse: { nom: 'Bourse', choix: [['Vide-poches', 1500], ['Confortable', 5000], ['Héritage', 20000]], def: 1 }, courrier: { nom: 'Courrier de la Chancellerie', choix: [['Refusé', 0], ['Distribué', 1]], def: 1 }, rival: { nom: 'Voisin', choix: [['Aucun', 0], ['Gravelot junior', 1], ['Gravelot père', 2]], def: 0 },
 };
 export function ouvrirBac(o) { // o : valeurs choisies + graine
   const { c, cx, cy, rx, ry } = carteAleatoire({ graine: o.graine, taille: o.taille, or: o.or, rival: o.rival > 0 }), m = c.m, d = c.coeur(F.JOUEUR, cx, cy, { or: o.bourse, braise: 800, pv: 1800 }); d.reserveMax = Math.max(1500, o.bourse); d.popMax = 30;
   const tout = d => { d.salles = Object.keys(SALLES).filter(k => !SALLES[k].fixe); d.sorts = Object.keys(SORTS); d.machines = Object.keys(MACHINES); }; if (o.depart) tout(d); else { d.salles = [...S1, 'archives']; d.sorts = ['larbin']; d.machines = ['pics', 'bois']; d.recherche = ['salle:cogne', 'sort:soin', 'salle:garde', 'salle:atelier', 'sort:eclair', 'machine:alarme', 'salle:oubliettes', 'sort:ralliement', 'salle:pont', 'machine:ressort', 'sort:oeil', 'machine:fer', 'salle:persuasion', 'machine:gaz', 'salle:tripot', 'sort:celerite', 'machine:crachefeu', 'salle:fosse', 'machine:gel', 'salle:autel', 'sort:terreur', 'machine:rocher', 'machine:secrete', 'machine:runique', 'machine:foudre', 'sort:huissier']; }
   m.diff = { 8: .85, 18: 1.1, 30: 1.4 }[o.force] || 1; if (o.rival) { const r = c.coeur(F.RIVAL, rx, ry, { or: o.rival > 1 ? 5000 : 2500, pv: 1800 }); tout(r); r.popMax = o.rival > 1 ? 20 : 12; initRival(m, o.rival > 1 ? { attaque: 420, periode: 220, force: 6, vit: 1.6 } : { attaque: 620, periode: 320, force: 4 }); }
-  m.infini = { freq: o.heros, budget: o.force, n: 0 }; m.opts = o; m.vagues = o.heros ? [{ t: 200, heros: [['stagiaire', 1], ['stagiaire', 1]] }] : []; m.niveau = niveauBac(o); return m;
+  m.infini = { freq: o.heros, budget: o.force, n: 0 }; m.opts = o; m.vagues = o.heros ? [{ t: 200, heros: [['stagiaire', 1], ['stagiaire', 1]] }] : []; cacher(m, Math.round(o.taille / 9)); m.courrier = !!o.courrier; m.niveau = niveauBac(o); return m;
 }
 export function niveauBac(o) { const L = { cle: 'bac', nom: 'Bac à sable', lieu: 'Parcelle n° ' + o.graine, objectifs: o.rival ? [{ type: 'rival', txt: 'Éteindre la Chaudière du voisin' }] : [], conseils: [[m => m.t > 1, "Aucun objectif, aucune surveillance, aucun témoin. La Chancellerie appelle cela « l'autonomie »."]], victoire: "Le voisin a déménagé, en plusieurs morceaux." }; L.script = script(L); return L; }
 export const retrouver = o => o.niveau === 'bac' ? niveauBac(o.opts) : preparer(NIVEAUX.find(n => n.cle === o.niveau));

@@ -69,3 +69,12 @@ const os = M => M.B('cadre', null, 0, 0, 0).B('battant', 'cadre', -.38, 0, 0);
 }
 // objets sans squelette : on oublie le nom d'os factice
 for (const M of L) if (!M.os.length) for (const p of M.P) p.os = null;
+{ // COFFRET SCELLÉ de la Chancellerie : une malle qui vous regarde
+  const M = N('coffret', 1500, .016, .015), V = '#5b2a6e', V2 = '#3d1a4c';
+  M.b('a', 0, .2, 0, .29, .13, .19, .02, V).c('a', -.27, .33, 0, .185, .27, .33, 0, .185, V);
+  for (const x of [-.2, .2]) M.b('a', x, .2, 0, .035, .14, .2, .01, OR).c('a', x - .03, .33, 0, .2, x + .03, .33, 0, .2, OR);
+  M.b('a', 0, .33, 0, .3, .02, .2, .008, OR).b('a', 0, .1, 0, .3, .025, .2, .01, V2);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) M.e('a', x * .25, .05, z * .15, .06, .05, .07, OR).c('a', x * .25, .04, z * .17, .03, x * .28, .015, z * .24, .01, OS);
+  M.e('a', 0, .33, .19, .1, .1, .05, OR).e('a', 0, .33, .22, .07, .065, .045, '#ffd23a', { em: 1 }).p('a', 0, .33, .26, .016, .05, .03, '#1c0a10');
+  M.c('a', -.1, .5, .05, .04, -.17, .62, .03, .012, OS).c('a', .1, .5, .05, .04, .17, .62, .03, .012, OS);
+}

@@ -6,6 +6,7 @@ import { larbinTick, libererTache } from './larbins.js';
 import { herosTick, vaguesTick } from './heros.js';
 import { rivalTick } from './rival.js';
 import { machinesTick } from './pieges.js';
+import { courrierTick } from './courrier.js';
 
 export const V4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -301,7 +302,7 @@ export class Monde {
   }
   terminer(gagne) { if (!this.fini) { this.fini = gagne ? 'gagne' : 'perdu'; this.emet('fin', { gagne }); } }
   seconde() {
-    const L = this.niveau; if (!L) return;
+    courrierTick(this); const L = this.niveau; if (!L) return;
     if (L.objectifs?.length) { let tout = true; for (const o of L.objectifs) { const e = this.etatObjectif(o); if (e.ok && !o.fait) { o.fait = true; this.emet('objectif', { o }); } if (!o.fait) tout = false; } if (tout) this.terminer(true); }
     if (L.script) L.script(this);
   }
@@ -326,7 +327,7 @@ export class Monde {
     const o = { v: 1, w: this.w, h: this.h, g: this.graine, t: this.t, tick: this.tick, id: this.id, A: {} };
     for (const k of ['type', 'proprio', 'salle', 'sante', 'filon', 'marque', 'vu', 'bloc', 'stock', 'limaces']) o.A[k] = b(this[k]);
     o.ents = this.ents.map(c => { const r = { ...c }; delete r.chemin; delete r.tache; return r; }); o.objets = this.objets; o.portes = [...this.portes.values()]; o.pieges = [...this.pieges.values()];
-    o.dj = this.dj; o.main = this.main; o.entrees = this.entrees; o.gueules = this.gueules; o.drap = this.drap; o.vagues = this.vagues; o.vaguesTotal = this.vaguesTotal; o.garnisonTotal = this.garnisonTotal; o.stats = this.stats; o.niveau = this.niveau?.cle; o.obj = this.niveau?.objectifs?.map(x => !!x.fait); o.opts = this.opts; o.infini = this.infini; o.diff = this.diff; return o;
+    o.dj = this.dj; o.main = this.main; o.entrees = this.entrees; o.gueules = this.gueules; o.drap = this.drap; o.vagues = this.vagues; o.vaguesTotal = this.vaguesTotal; o.garnisonTotal = this.garnisonTotal; o.stats = this.stats; o.niveau = this.niveau?.cle; o.obj = this.niveau?.objectifs?.map(x => !!x.fait); o.opts = this.opts; o.infini = this.infini; o.diff = this.diff; o.courrier = this.courrier; o.coffrets = this.coffrets; return o;
   }
   static charger(o, niveau) {
     const m = new Monde(o.w, o.h, o.g), lire = (s, a) => { const x = atob(s), u = new Uint8Array(a.buffer); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); };
@@ -334,7 +335,7 @@ export class Monde {
     for (const c of o.ents) { c.tache = null; c.chemin = null; c.porteur = 0; if (c.etat === 'main') { c.etat = 'libre'; const d = o.dj[1].coeur; c.x = d.x + 1.9; c.y = d.y + 1.9; if (c.prison) { c.etat = 'prison'; } } else if (!['prison', 'ko', 'mission', 'garnison', 'fuit'].includes(c.etat)) c.etat = c.f === F.HEROS ? (c.garnison ? 'garnison' : 'mission') : 'libre'; c.lit = -1; m.ents.push(c); m.parId.set(c.id, c); }
     for (const x of m.objets) x.porteur = 0;
     for (const p of o.portes) m.portes.set(p.i, p); for (const p of o.pieges) m.pieges.set(p.i, p);
-    Object.assign(m, { dj: o.dj, entrees: o.entrees, gueules: o.gueules, drap: o.drap, vagues: o.vagues, vaguesTotal: o.vaguesTotal, garnisonTotal: o.garnisonTotal, stats: o.stats, opts: o.opts, infini: o.infini, diff: o.diff || 1, main: [], niveau });
+    Object.assign(m, { dj: o.dj, entrees: o.entrees, gueules: o.gueules, drap: o.drap, vagues: o.vagues, vaguesTotal: o.vaguesTotal, garnisonTotal: o.garnisonTotal, stats: o.stats, opts: o.opts, infini: o.infini, diff: o.diff || 1, courrier: o.courrier, coffrets: o.coffrets, main: [], niveau });
     niveau?.objectifs?.forEach((x, i) => { x.fait = o.obj?.[i]; }); m.recalculerSalles(); m.ver = 2; m.verTuiles.fill(2); return m;
   }
 }
