@@ -10,7 +10,8 @@ const nuage = {
   async ouvrir(vu) { try { const c = window.claude; if (!c?.use) return; const [db, us] = await Promise.all([c.use('db'), c.use('user')]), id = await us?.id?.(); if (!db || !id) return; for (const k of ['progres', 'partie']) this.doc[k] = db.doc(`data/users/${id}/${k}`); for (const k of ['progres', 'partie']) { const s = await this.doc[k].get(); if (s.exists) vu(k, JSON.parse(s.data().json), s.data().date || 0); } this.pret = true; } catch (e) { console.warn('sauvegarde en ligne indisponible', e); } },
   ecrire(k, v) { if (!this.pret || this.occupe?.[k]) { this.att[k] = v; return; } this.occupe = { ...this.occupe, [k]: 1 }; const j = JSON.stringify(v); (j.length > 700000 ? Promise.resolve() : this.doc[k].set({ json: j, date: Date.now() })).catch(e => console.warn(e)).finally(() => { this.occupe[k] = 0; if (k in this.att) { const w = this.att[k]; delete this.att[k]; this.ecrire(k, w); } }); }
 };
-const image = u => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error(u)); i.src = u; });
+// Par fetch plutôt que <img> : dans un cadre isolé, une image ordinaire interdirait la lecture des pixels.
+const image = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const b = await r.blob(); try { return await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); } catch { return await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error(u)); i.src = URL.createObjectURL(b); }); } };
 
 class Jeu {
   constructor() {
@@ -18,7 +19,7 @@ class Jeu {
   }
   async demarrer() {
     this.X.chargement(.02); try {
-      this.S = new Scene(this.cv, { aa: (devicePixelRatio || 1) < 2.5 }); const TOT = 2.65e6; const [, a, b] = await Promise.all([chargerModeles('assets/modeles.json', n => this.X.chargement(Math.min(.75, .05 + n / TOT * .7))), image('assets/sols.webp'), image('assets/reliefs.webp'), image('assets/icones.webp')]); this.X.chargement(.82); const [s, r] = texturesTableau([a, b], 384); U.sols.value = s; U.reliefs.value = r;
+      this.S = new Scene(this.cv, { aa: (devicePixelRatio || 1) < 2.5 }); const TOT = 2.65e6; const [, a, b] = await Promise.all([chargerModeles('assets/modeles.json', n => this.X.chargement(Math.min(.75, .05 + n / TOT * .7))), image('assets/sols.webp'), image('assets/reliefs.webp')]); this.X.chargement(.82); const [s, r] = texturesTableau([a, b], 384); U.sols.value = s; U.reliefs.value = r;
     } catch (e) { console.error(e); this.X.erreur(this.S ? 'Le chargement a échoué. La connexion a dû tomber dans un trou.' : 'Votre navigateur refuse la 3D (WebGL 2). Essayez avec Chrome à jour.'); return; }
     this.H = new Hud(this); this.D = new Gestes(this, this.cv); this.appliquerReglages(); this.taille(); addEventListener('resize', () => this.taille()); this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.sauver(); this.X.erreur('La carte graphique a rendu l’âme. Votre partie est sauvée.'); this.mode = 'mort'; });
     for (const t of ['visibilitychange', 'pagehide']) document.addEventListener(t, () => { if (document.hidden) { this.sauver(); this.A.pause(true); } else { this.A.pause(false); this.der = 0; } }); addEventListener('pagehide', () => this.sauver());
