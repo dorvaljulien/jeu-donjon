@@ -26,7 +26,7 @@ class Jeu {
     nuage.ouvrir((k, v, date) => this.recevoir(k, v, date)); this.X.chargement(.9); await new Promise(r => setTimeout(r, 30)); this.titre(); requestAnimationFrame(t => this.boucle(t));
   }
   taille() { const w = innerWidth, h = innerHeight; if (w && h) this.S.taille(w, h); }
-  appliquerReglages() { const R = this.reglages; this.A.regler('sons', R.sons); this.A.regler('musique', R.musique); const q = [this.auto, .55, .8, 1][R.qualite]; if (this.S && this.S.scale !== q) { this.S.scale = q; this.S.qualite = R.qualite === 1 ? .5 : 1; if (this.S.effets) this.S.effets.qualite = this.S.qualite; this.taille(); } stock.ecrire('malfosse-reglages', R); }
+  appliquerReglages() { const R = this.reglages; this.A.regler('sons', R.sons); this.A.regler('musique', R.musique); const q = [this.auto, .55, .8, 1][R.qualite]; if (this.S && this.S.scale !== q) { this.S.scale = q; this.S.qualite = q < .6 ? .5 : 1; if (this.S.effets) this.S.effets.qualite = this.S.qualite; this.taille(); } stock.ecrire('malfosse-reglages', R); }
   vibrer(n) { if (this.reglages.vibre) try { navigator.vibrate?.(n); } catch { } }
   pleinEcran() { if (navigator.userAgent.includes('Malfosse/')) return; const e = document.documentElement; try { const p = document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen?.({ navigationUI: 'hide' }); p?.then?.(() => screen.orientation?.lock?.('landscape')).catch(() => { }); } catch { } }
   // ---------------------------------------------------------------- parties
@@ -84,7 +84,7 @@ class Jeu {
   }
   // ---------------------------------------------------------------- boucle
   boucle(t) {
-    requestAnimationFrame(t => this.boucle(t)); if (document.hidden || this.mode === 'mort') return; const dt = Math.min(.1, (t - (this.der || t)) / 1000); this.der = t; this.image(dt); this.mesurer(dt);
+    requestAnimationFrame(t => this.boucle(t)); if (document.hidden || this.mode === 'mort') return; const reel = (t - (this.der || t)) / 1000; this.der = t; this.image(Math.min(.1, reel)); this.mesurer(reel);
   }
   image(dt) {
     const m = this.m, S = this.S, titre = this.mode === 'titre'; if (titre && this.X.e.firstChild?.className.includes('titre') === false) { this.voilee = (this.voilee || 0) + 1; if (this.voilee % 3) return; }
@@ -95,7 +95,14 @@ class Jeu {
   }
   balade(dt) { const c = this.S.c, m = this.m; this.cam0 -= dt; const v = this.cible && m.parId.get(this.cible); if (this.cam0 <= 0 || !v) { this.cam0 = 11; const l = m.ents.filter(e => e.f === 1 && !e.prison && e.etat !== 'main'), b = l.filter(e => e.etat === 'combat'); const e = (b.length ? b : l)[Math.floor(Math.random() * (b.length || l.length))]; this.cible = e?.id; } if (v) { c.tx += (v.x - 1.5 - c.tx) * dt * .5; c.ty += (v.y - c.ty) * dt * .5; } c.tyaw = Math.sin(performance.now() / 21000) * .5; c.td = 7.6; }
   mesurer(dt) { // résolution adaptative
-    if (this.reglages.qualite || dt <= 0 || dt >= .1) return; this.moy = (this.moy || .016) * .97 + dt * .03; this.cpt = (this.cpt || 0) + 1; if (this.cpt < 90) return; if (this.moy > .026 && this.auto > .5) { this.auto = Math.max(.5, this.auto - .14); this.cpt = 0; this.moy = .018; this.plafond = this.auto; this.appliquerReglages(); } else if (this.moy < .0175 && this.auto < (this.plafond ?? 1) - .01) { this.auto = Math.min(1, this.auto + .1); this.cpt = -300; this.appliquerReglages(); }
+    // Qualité automatique : on mesure les images réelles ; si baisser la finesse n'accélère rien, c'est l'écran qui est bridé (économie d'énergie) et on la remet.
+    if (this.reglages.qualite || this.bride || dt <= 0 || dt > .6) return;
+    const d = Math.min(dt, .15), regle = v => { this.auto = v; this.cpt = 0; this.moy = 0; this.appliquerReglages(); };
+    this.moy = this.moy ? this.moy * .96 + d * .04 : d; this.cpt = (this.cpt || 0) + d; if (this.cpt < 2.5) return;
+    const A = this.avant; this.avant = null;
+    if (A && this.moy > A.moy * .93 && this.moy < .037) { this.bride = true; regle(A.auto); return; }
+    if (this.moy > .026 && this.auto > .5) { this.avant = { moy: this.moy, auto: A ? A.auto : this.auto }; regle(Math.max(.5, this.auto - (this.moy > .05 ? .3 : .14))); this.plafond = this.auto; }
+    else if (this.moy < .0175 && this.auto < (this.plafond ?? 1) - .01) { regle(Math.min(1, this.auto + .1)); this.cpt = -5; }
   }
 }
 const jeu = new Jeu(); window.jeu = jeu; jeu.demarrer();
