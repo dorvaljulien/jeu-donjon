@@ -18,7 +18,7 @@ export class Scene {
     const c = m.dj[1]?.coeur; if (c) this.viser(c.x, c.y + 1, true); this.terrain.maj(0, true); this.refaireDecor(); this.lumiere.avancer(1e9); this.lumiere.b.set(m.vu.map(v => v === 2 ? 255 : v ? 150 : 0)); this.lumiere.bt.needsUpdate = true; this.dernierDecor = 0;
   }
   viser(x, y, net) { this.c.tx = x; this.c.ty = y; if (net) { this.c.x = x; this.c.y = y; } }
-  refaireDecor() { const m = this.m, s = this.decor.reconstruire(); this.effets.flammes(this.decor.flammes); this.decor.purgerPortes(); for (const c of m.compos) if (c.f === 1) for (const i of c.cases) if ((i % m.w + (i / m.w | 0) * 2) % 5 === 0) s.push({ x: m.cx(i), y: m.cy(i), r: 3.2, c: [.22,.17,.13] }); for (let i = 0; i < m.n; i++) if (m.proprio[i] === 1 && !m.solide(i) && (i % m.w + (i / m.w | 0) * 3) % 7 === 0) s.push({ x: m.cx(i), y: m.cy(i), r: 3.4, c: [.16,.11,.09] }); this.lumiere.lancer(s); }
+  refaireDecor() { const m = this.m, s = this.decor.reconstruire(); this.effets.flammes(this.decor.flammes); this.decor.purgerPortes(); for (const c of m.compos) if (c.f === 1) for (const i of c.cases) if ((i % m.w + (i / m.w | 0) * 2) % 5 === 0) s.push({ x: m.cx(i), y: m.cy(i), r: 3.2, c: [.15,.12,.11] }); for (let i = 0; i < m.n; i++) if (m.proprio[i] === 1 && !m.solide(i) && (i % m.w + (i / m.w | 0) * 3) % 7 === 0) s.push({ x: m.cx(i), y: m.cy(i), r: 3.4, c: [.08,.06,.07] }); this.lumiere.lancer(s); }
   // ---------------------------------------------------------------- visée tactile
   rayon(px, py) { this.v2.set(px / this.w * 2 - 1, 1 - py / this.h * 2); this.ray.setFromCamera(this.v2, this.cam); return this.ray.ray; }
   point(px, py, sol) { // renvoie {x, y, i, plein} de la case touchée ; sol : préfère le sol caché derrière un mur

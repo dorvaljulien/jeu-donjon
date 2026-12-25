@@ -5,9 +5,17 @@ import { MODELES } from './modeles.js';
 import { matDecor } from './materiaux.js';
 import { Squelette } from './acteurs.js';
 const PI = Math.PI, H = PI / 2, ha = (i, k = 0) => { let n = Math.imul(i + 1 + k * 7919, 374761393); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967295; };
+// rayon de l'ombre de contact sous chaque meuble
+const OMBRE = { gemme: .5, torche: 0, champi: .2, ossements: .3, stalag: .3, lit: .56, nid: .5, mannequin: .3, pupitre: .4, etagere: .5, enclume: .32, fourneau: .55, ratelier: .4, brasero: .26, cage: .62, pilori: .24, fauteuil: .42, tombe: .46, table: .44, idole: .55, cloture: 0, portail: 0, banniere: 0, cible: 0, enchaine: .2, cierges: .26, roue: .42, tonneau: .28, sacs: .36 };
+// lumière d'ambiance propre à chaque salle
+const AMBIANCE = { 3: [1.15, .72, .18], 4: [.95, .42, .2], 5: [.45, .8, .22], 6: [1.15, .38, .16], 7: [.42, .45, 1.15], 8: [1.1, .5, .15], 9: [.6, .72, .85], 10: [.3, .62, .4], 11: [1.1, .3, .75], 12: [.3, .7, .48], 13: [.62, .28, 1.2], 14: [.45, .95, .5] };
 export const COUL = { 0: [.6, .5, .4], 1: [1.0, .56, .22], 2: [.35, .95, .5], 3: [.75, .85, 1.1] };
 export class Decor {
-  constructor(m, scene) { this.m = m; this.scene = scene; this.lots = {}; this.sources = []; this.flammes = []; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.portes = new Map(); this.fixes = []; }
+  constructor(m, scene) { this.m = m; this.scene = scene; this.lots = {}; this.sources = []; this.flammes = []; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.portes = new Map(); this.fixes = [];
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), 3)); g.setIndex([0, 2, 1, 0, 3, 2]); g.instanceCount = 0;
+    this.om = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'attribute vec3 o; varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(o.x+position.x*o.z,.03,o.y+position.z*o.z,1.); }', fragmentShader: 'varying vec2 v; void main(){ gl_FragColor=vec4(0.,0.,0.,.6*smoothstep(1.,.35,length(v))); }' })); this.om.frustumCulled = false; this.om.renderOrder = 1; scene.add(this.om);
+  }
+  ombres() { const l = []; for (const a of this.fixes) { const r = OMBRE[a[0]] ?? .35; if (r) l.push(a[1], a[3], r * (a[5] ?? 1)); } this.om.geometry.setAttribute('o', new THREE.InstancedBufferAttribute(new Float32Array(l), 3)); this.om.geometry.instanceCount = l.length / 3; }
   lot(nom) { let l = this.lots[nom]; if (!l) { const M = MODELES[nom], mat = matDecor(); mat.uniforms.ech.value = M.ech; const cap = 32; l = this.lots[nom] = { nom, M, mat, cap, n: 0, me: null }; this.creer(l); } return l; }
   creer(l) { const a = l.me; l.me = new THREE.InstancedMesh(l.M.geo, l.mat, l.cap); l.me.frustumCulled = false; if (a) { l.me.instanceMatrix.array.set(a.instanceMatrix.array); this.scene.remove(a); a.dispose(); } this.scene.add(l.me); }
   mettre(nom, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, sy = s) { const l = this.lot(nom); if (l.n >= l.cap) { l.cap *= 2; this.creer(l); } this.E.set(rx, ry, rz, 'YXZ'); this.Q.setFromEuler(this.E); this.V.set(x, y, z); this.S.set(s, sy, s); this.M.compose(this.V, this.Q, this.S); this.M.toArray(l.me.instanceMatrix.array, l.n++ * 16); }
@@ -23,29 +31,33 @@ export class Decor {
       if (plein(i)) continue;
       const mur = []; for (const [dx, dz, a] of [[0, -1, 0], [1, 0, -H], [0, 1, PI], [-1, 0, H]]) { const j = i + dx + dz * w; if (plein(j) && vu(j)) mur.push([dx, dz, a, m.proprio[j] === f && f > 0]); }
       const porte = m.portes.has(i), pave = (ax + ay) % 2 === 0;
-      if (f && !porte) for (const [dx, dz, a, r] of mur) if (r && (dx ? ay : ax) % 4 === 1 && !(s === 1 || s === 2) && ha(i, 5) < .93) { add('torche', x + dx * .47, .52, y + dz * .47, a, 1.15); lum(x + dx * .3, y + dz * .3, 4.6, COUL[f], .95); fl(x + dx * .33, .83, y + dz * .33, 1, f); break; }
+      if (f && !porte) for (const [dx, dz, a, r] of mur) if (r && (dx ? ay : ax) % 4 === 1 && !(s === 1 || s === 2) && ha(i, 5) < .93) { add('torche', x + dx * .47, .52, y + dz * .47, a, 1.15); lum(x + dx * .3, y + dz * .3, 3.9, COUL[f], 1.55); fl(x + dx * .33, .83, y + dz * .33, 1, f); break; }
       if (!f && !s) { const h = ha(i, 1); if (h < .045) { add('champi', x + ha(i, 2) * .5 - .25, 0, y + ha(i, 3) * .5 - .25, h * 90, .9); lum(x, y, 2.6, [.15, .75, .85], .55); } else if (h < .075) add('ossements', x + .1, .02, y, h * 200, .8); else if (h < .15 && mur.length) add('stalag', x + mur[0][0] * .3, -.03, y + mur[0][1] * .3, h * 99, .7 + ha(i, 4) * .6); continue; }
-      const dos = mur[0];
+      const dos = mur[0], acc = (nom, d, e = 1) => add(nom, x + dos[0] * d, 0, y + dos[1] * d, dos[2], e); // accroche au mur
+      if (f && dos && !porte && (!s || s === 1) && (dos[0] ? ay : ax) % 4 === 3 && dos[3] && ha(i, 6) < .6) add('banniere', x + dos[0] * .47, 0, y + dos[1] * .47, dos[2], 1, 0, 0, 1);
       switch (s) {
+        case 3: if (dos && ha(i, 6) < .3) acc('sacs', .2, .9); break;
         case 4: ha(i, 8) < .5 ? add('lit', x, 0, y, dos ? dos[2] : 0, .98) : add('nid', x, 0, y, ha(i) * 6, 1.05); break;
         case 5: { for (const [dx, dz, a] of [[0, -1, 0], [1, 0, H], [0, 1, 0], [-1, 0, H]]) { const j = i + dx + dz * w; if (m.salle[j] !== 5 && !plein(j) && ha(i, 3 + dx + dz * 2) < .7) add('cloture', x + dx * .46, 0, y + dz * .46, a, 1); } if (ha(i, 1) < .3) { add('champi', x + .28, 0, y - .25, i, .7); lum(x, y, 2.6, [.25, .7, .35], .6); } break; }
-        case 6: if (pave) add('mannequin', x, 0, y - .24, 0, 1); break;
+        case 6: if (pave) add('mannequin', x, 0, y - .24, 0, 1); else if (dos && dos[3] && ha(i, 6) < .6) acc('cible', .46); break;
         case 7: if (pave) { add('pupitre', x, 0, y - .2, PI, 1); lum(x, y, 2.6, [.95, .65, .35], .5); fl(x - .27, .55, y - .08, .4, 1); } else if (dos) add('etagere', x + dos[0] * .36, 0, y + dos[1] * .36, dos[2], .92); break;
         case 8: if (pave) add('enclume', x, 0, y - .2, .3, 1); else if (dos && ha(i, 2) < .6) { add('fourneau', x + dos[0] * .15, 0, y + dos[1] * .15, dos[2], .9); lum(x - dos[0] * .3, y - dos[1] * .3, 3.6, [1.4, .55, .15], .8); fl(x + dos[0] * .15, 1.15, y + dos[1] * .1, .7, 1); } break;
-        case 9: if (dos && ha(i, 2) < .7) add('ratelier', x + dos[0] * .36, 0, y + dos[1] * .36, dos[2], .9); else if (ha(i, 4) < .3) { add('brasero', x + .25, 0, y - .25, 0, .9); fl(x + .25, .58, y - .25, 1.3, f); lum(x, y, 4, COUL[f], .7); } break;
-        case 10: pave ? add('cage', x, 0, y, 0, 1.02) : add('pilori', x + .22, 0, y - .3, .2, .8); if (ha(i, 1) < .35) lum(x, y, 2.6, [.4, .7, .45], .45); break;
+        case 9: if (dos && ha(i, 2) < .7) add('ratelier', x + dos[0] * .36, 0, y + dos[1] * .36, dos[2], .9); else if (ha(i, 4) < .3) { add('brasero', x + .25, 0, y - .25, 0, .9); fl(x + .25, .58, y - .25, 1.3, f); lum(x, y, 4, COUL[f], .7); } else if (ha(i, 6) < .28) add('tonneau', x - .22, 0, y + .2, ha(i, 7) * 6, .95); break;
+        case 10: pave ? add('cage', x, 0, y, 0, 1.02) : dos && dos[3] && ha(i, 6) < .6 ? acc('enchaine', .46, 1.05) : add('pilori', x + .22, 0, y - .3, .2, .8); if (ha(i, 1) < .35) lum(x, y, 2.6, [.4, .7, .45], .45); break;
         case 11: if (!pave) add('fauteuil', x, 0, y - .15, 0, 1); else if (ha(i, 1) < .5) { add('brasero', x + .3, 0, y - .3, 0, .6); lum(x, y, 3, [1.2, .35, .8], .6); fl(x + .3, .38, y - .3, .8, 4); } break;
         case 12: pave ? add('tombe', x, 0, y, ha(i) * .3 - .15, 1) : add('ossements', x, .02, y, ha(i) * 6, .9); if (ha(i, 1) < .3) lum(x, y, 3, [.3, .75, .5], .5); break;
-        case 14: if (pave) { add('table', x, 0, y - .12, ha(i) * 6, .95); lum(x, y, 2.8, [.9, .75, .35], .45); } break;
+        case 13: if (!pave && ha(i, 6) < .55) { const u = ha(i, 7) * .4 - .2, v = ha(i, 9) * .4 - .2; add('cierges', x + u, 0, y + v, ha(i) * 6, .95); fl(x + u, .4, y + v, .45, 0); lum(x, y, 2.6, [1.1, .6, .3], .5); } break;
+        case 14: if (!pave) { if (dos && ha(i, 6) < .5) acc('roue', .3); else if (dos) acc('tonneau', .22, .95); } if (pave) { add('table', x, 0, y - .12, ha(i) * 6, .95); lum(x, y, 2.8, [.9, .75, .35], .45); } break;
       }
     }
     for (const c of m.compos) { if (!c.cases.some(i => vu(i))) continue;
+      if (AMBIANCE[c.type]) { const n = c.cases.length, k = Math.max(1, Math.round(n / 9)); for (let q = 0; q < k; q++) { const i = c.cases[Math.floor((q + .5) * n / k)]; if (vu(i)) lum(m.cx(i), m.cy(i), 3.9, AMBIANCE[c.type], .5); } }
       if (c.type === 13) { let b = c.cases[0], bd = 1e9; for (const i of c.cases) { const d = Math.hypot(m.cx(i) - c.x, m.cy(i) - c.y); if (d < bd) { bd = d; b = i; } } add('idole', m.cx(b), 0, m.cy(b) - .2, 0, 1.15); lum(m.cx(b), m.cy(b), 4.5, [.8, .35, 1.4], .8); }
       if (c.type === 1) { lum(c.x, c.y + 1.9, 7.5, [1.5, .72, .25], 1.1); lum(c.x, c.y - 1.9, 5, COUL[c.f], .8); lum(c.x + 1.9, c.y, 4.5, COUL[c.f], .5); lum(c.x - 1.9, c.y, 4.5, COUL[c.f], .5); }
     }
     for (const g of m.gueules) if (m.vu[m.idx(g.x, g.y)]) lum(g.x, g.y, 5.5, [1.3, .38, .22], .95);
     for (const e of m.entrees) if (m.vu[m.idx(e.x, e.y)]) { add('portail', e.x, 0, e.y, 0, .8); lum(e.x, e.y, 5, [.5, .8, 1.3], .9); }
-    return this.sources;
+    this.ombres(); return this.sources;
   }
   image(t, dt, cam) { // chaque image : pose tous les lots
     const m = this.m; for (const n in this.lots) this.lots[n].n = 0; const loin = (x, y) => Math.abs(x - cam.x) > cam.r || Math.abs(y - cam.y) > cam.r;

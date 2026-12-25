@@ -1,7 +1,7 @@
 // Nuanceurs communs : carte de lumière, brouillard de guerre, lumières mobiles, reliefs.
 import * as THREE from '../../vendor/three.module.js';
 
-export const COUCHES = ['terre', 'dessus', 'or', 'gemme', 'roc', 'mur', 'sol', 'dalle', 'coffre', 'dortoir', 'limaciere', 'cogne', 'archives', 'atelier', 'garde', 'oubliettes', 'persuasion', 'fosse', 'autel', 'tripot', 'pont', 'murheros', 'solheros', 'hautmur'];
+export const COUCHES = ['terre', 'dessus', 'or', 'gemme', 'roc', 'mur', 'sol', 'dalle', 'coffre', 'dortoir', 'limaciere', 'cogne', 'archives', 'atelier', 'garde', 'oubliettes', 'persuasion', 'fosse', 'autel', 'tripot', 'pont', 'murheros', 'solheros', 'hautmur', 'dallesceau', 'dallefendue', 'murlambris', 'mursculpte'];
 export const PORTEE = { terre: 2, dessus: 2, or: 1.5, gemme: 1.3, roc: 2, sol: 2, limaciere: 2, cogne: 2, fosse: 2, autel: 2 };
 export const EAU = 40, LAVE = 41;
 const bl = () => new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
@@ -9,7 +9,7 @@ export const NLUM = 6;
 export const U = { // uniformes partagés par tous les matériaux
   temps: { value: 0 }, lumi: { value: bl() }, brume: { value: bl() }, marq: { value: bl() }, taille: { value: new THREE.Vector2(1, 1) },
   lpos: { value: Array.from({ length: NLUM }, () => new THREE.Vector4(0, -99, 0, 1)) }, lcol: { value: Array.from({ length: NLUM }, () => new THREE.Vector3()) },
-  oeil: { value: new THREE.Vector3() }, expo: { value: 1.0 }, sols: { value: null }, reliefs: { value: null }, vacille: { value: 1 }, couleur: { value: new THREE.Vector3(1, .75, .35) },
+  oeil: { value: new THREE.Vector3() }, expo: { value: 1.0 }, sols: { value: null }, reliefs: { value: null }, vacille: { value: 1 }, couleur: { value: new THREE.Vector3(1, .75, .35) }, teintes: { value: Array.from({ length: 16 }, () => new THREE.Vector3(.5, .4, .35)) },
 };
 export const COMMUN = /* glsl */`
 precision highp float; precision highp sampler2DArray;
@@ -31,9 +31,9 @@ const commun = o => ({ ...U, ...o });
 
 export function matTerrain() {
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: commun({}), vertexShader: /* glsl */`
-  in vec4 aux; out vec3 P; out vec3 Nw; out vec2 vuv; flat out float couche; out float ao;
-  void main(){ P=position; Nw=normal; vuv=uv; couche=aux.x; ao=aux.y/255.; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: /* glsl */`
-  ${COMMUN} uniform sampler2DArray sols, reliefs; uniform sampler2D marq; uniform vec3 couleur; in vec3 P; in vec3 Nw; in vec2 vuv; flat in float couche; in float ao; out vec4 sortieC;
+  in vec4 aux; out vec3 P; out vec3 Nw; out vec2 vuv; flat out float couche, piece; out float ao;
+  void main(){ P=position; Nw=normal; vuv=uv; couche=aux.x; piece=aux.z; ao=aux.y/255.; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: /* glsl */`
+  ${COMMUN} uniform sampler2DArray sols, reliefs; uniform sampler2D marq; uniform vec3 couleur, teintes[16]; in vec3 P; in vec3 Nw; in vec2 vuv; flat in float couche, piece; in float ao; out vec4 sortieC;
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float br(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
   float fbm(vec2 p){ return br(p)*.5+br(p*2.1+3.)*.3+br(p*4.3+7.)*.2; }
@@ -47,7 +47,10 @@ export function matTerrain() {
     vec3 Nn=normalize(N*max(.25,sqrt(max(0.,1.-dot(n2,n2))))+T*n2.x*1.1+B*n2.y*1.1);
     float brill=couche==2.?.9:couche==3.?1.3:couche==13.||couche==8.?.7:couche==15.?.5:.16; brill*=smoothstep(.3,.75,r.b);
     float em=0.; if(couche==3.) em=smoothstep(.25,.6,max(al.r,max(al.g,al.b))-min(al.r,min(al.g,al.b)))*(.35+.2*sin(temps*1.7+P.x*2.+P.z*3.)); if(couche==2.) em=smoothstep(.30,.7,al.r-al.b)*.10;
-    if(couche==7.) { float o=smoothstep(.12,.3,al.r-al.b*1.6); al=mix(al,couleur*couleur*(.35+al.r),o*.7); em+=o*.25; }
+    if(couche==26.){ float q=fract(vuv.y); if(q>.505&&q<.94) al*=teintes[int(piece+.5)]*1.15; }
+    if(couche==27.){ float o=smoothstep(.25,.5,al.r-al.b*1.5); em+=o*(1.1+.5*sin(temps*2.1+P.x*3.+P.z*5.)); }
+    if(couche==7.||couche==24.||couche==25.) al*=.86; if(couche==23.) al*=.62; if(couche==1.) al*=.72; if(piece>.5&&N.y>.7) al*=.86;
+    if(couche==24.) { float o=smoothstep(.12,.3,al.r-al.b*1.6); al=mix(al,couleur*couleur*(.35+al.r),o*.7); em+=o*.25; }
     vec3 ech=P+Nw*vec3(.34,0.,.34); c=eclairer(al*mix(.25,1.,ao),Nn,P,ech,brill*ao,em);
     ivec2 ti=ivec2(floor(P.xz-Nw.xz*.3)); int mk=int(texelFetch(marq,clamp(ti,ivec2(0),ivec2(taille)-1),0).r*255.+.5);
     if(mk>0 && (N.y>.4||mk%2==1)){ vec2 f=fract(P.xz); if(N.y<.4) f=vec2(fract(P.x*abs(N.z)+P.z*abs(N.x)),fract(P.y*.999)); float b=max(abs(f.x-.5),abs(f.y-.5)), bord=smoothstep(.39,.43,b); 
