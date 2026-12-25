@@ -23,7 +23,7 @@ export class Monde {
     this.ents = []; this.parId = new Map(); this.objets = []; this.projs = []; this.nuages = []; this.rochers = [];
     this.id = 1; this.t = 0; this.tick = 0; this.graine = graine >>> 0 || 1; this.evts = [];
     this.dj = [null, null, null, null]; this.main = []; this.entrees = []; this.gueules = []; this.resa = new Map();
-    this.niveau = null; this.drap = {}; this.vagues = []; this.fini = null; this.vitesse = 1;
+    this.niveau = null; this.drap = {}; this.vagues = []; this.fini = null; this.diff = 1;
     this.stats = { or: 0, tues: 0, perdus: 0, convertis: 0, gifles: 0, creuse: 0, squelettes: 0, comtes: 0, pieges: 0, chef: 0 };
     this.chemins = new Chemins(this);
     this.rng = () => { let t = this.graine += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -56,10 +56,11 @@ export class Monde {
     const d = CREATURES[kind];
     const c = { id: this.id++, k: kind, f, x, y, px: x, py: y, dir: this.rng() * 6.28, niv, xp: 0, pv: 0, pvMax: 0, etat: 'libre', t: 0, chemin: null, cible: 0, tache: null,
       faim: this.rng() * 25, fatigue: this.rng() * 25, humeur: 75, du: 0, lit: -1, poste: null, cd: 0, cds: 2, effets: {}, sac: 0, ox: (this.rng() - .5) * .44, oy: (this.rng() - .5) * .44, nom: nomAleatoire(kind, this.rng), ne: this.t, vic: 0, gifle: 0 };
-    c.pvMax = c.pv = Math.round(d.pv * multPv(niv)); if (d.ephemere) c.fin = this.t + d.ephemere;
+    c.dur = (f === F.HEROS || f === F.RIVAL) && kind !== 'larbin' ? this.diff : 1; c.pvMax = c.pv = Math.round(d.pv * multPv(niv) * c.dur); if (d.ephemere) c.fin = this.t + d.ephemere;
     if (d.heros && f === F.HEROS) c.etat = 'mission';
     this.ents.push(c); this.parId.set(c.id, c); this.emet('naissance', { id: c.id, k: kind, f, x, y }); return c;
   }
+  durcir(v) { this.diff = v; for (const c of this.ents) if (c.k !== 'larbin' && (c.f === F.HEROS || c.f === F.RIVAL)) { c.dur = v; c.pvMax = c.pv = Math.round(CREATURES[c.k].pv * multPv(c.niv) * v); } }
   retirer(c) { liberer(this, c); libererTache(this, c); if (c.lit >= 0) c.lit = -1; c.mort = true; this.parId.delete(c.id); const i = this.ents.indexOf(c); if (i >= 0) this.ents.splice(i, 1); const k = this.main.indexOf(c.id); if (k >= 0) this.main.splice(k, 1); }
   de(f, filtre) { const r = []; for (const c of this.ents) if (c.f === f && !c.prison && (!filtre || filtre(c))) r.push(c); return r; }
   larbins(f) { return this.de(f, c => c.k === 'larbin'); }
@@ -288,7 +289,7 @@ export class Monde {
   debloquer(f, k) { const [t, c] = k.split(':'), l = this.dj[f][t === 'salle' ? 'salles' : t === 'sort' ? 'sorts' : 'machines']; if (!l.includes(c)) l.push(c); }
   gagnerXp(c, n) {
     if (c.niv >= 10 || c.k === 'huissier') return; c.xp += n;
-    while (c.niv < 10 && c.xp >= xpPour(c.niv)) { c.xp -= xpPour(c.niv); c.niv++; const d = CREATURES[c.k], r = c.pv / c.pvMax; c.pvMax = Math.round(d.pv * multPv(c.niv)); c.pv = Math.min(c.pvMax, c.pvMax * r + c.pvMax * .15); this.emet('niveau', { id: c.id, niv: c.niv }); }
+    while (c.niv < 10 && c.xp >= xpPour(c.niv)) { c.xp -= xpPour(c.niv); c.niv++; const d = CREATURES[c.k], r = c.pv / c.pvMax; c.pvMax = Math.round(d.pv * multPv(c.niv) * (c.dur || 1)); c.pv = Math.min(c.pvMax, c.pvMax * r + c.pvMax * .15); this.emet('niveau', { id: c.id, niv: c.niv }); }
   }
   frapperCoeur(f, n, src) {
     const c = this.dj[f].coeur; if (c.pv <= 0) return; c.pv -= n; if (this.t - (c.touche || -99) > 8) this.emet('coeurAttaque', { f }); c.touche = this.t; this.emet('coupCoeur', { f, x: c.x, y: c.y });
@@ -313,7 +314,7 @@ export class Monde {
       case 'gueule': v = this.gueules.filter(g => g.f === f).length; break;
       case 'tuer': v = this.stats.tues; break; case 'chef': v = this.stats.chef; break; case 'convertir': v = this.stats.convertis; break; case 'comte': v = this.stats.comtes; break;
       case 'osselet': v = this.stats.squelettes; break; case 'recherche': n = o.n; v = o.n - d.recherche.length; break; case 'pieges': v = [...this.pieges.values(), ...this.portes.values()].filter(m => m.f === f && m.etat === 'pret').length; break;
-      case 'vagues': n = this.vaguesTotal || 1; v = n - this.vagues.length - (this.ents.some(c => c.f === F.HEROS && !c.garnison && !c.prison) ? 1 : 0); if (this.vagues.length === 0 && v >= n) v = n; break;
+      case 'vagues': n = this.vaguesTotal || 1; v = n - this.vagues.length - (this.ents.some(c => c.f === F.HEROS && !c.garnison && !c.prison) ? 1 : 0); if (this.drap.vaguesAVenir) v = 0; break;
       case 'garnison': { const r = this.ents.filter(c => c.f === F.HEROS && c.garnison && !c.prison).length; n = this.garnisonTotal || 1; v = n - r; break; }
       case 'rival': v = this.dj[2]?.vaincu ? 1 : 0; break; case 'survivre': v = Math.floor(this.t); break;
     }
@@ -325,7 +326,7 @@ export class Monde {
     const o = { v: 1, w: this.w, h: this.h, g: this.graine, t: this.t, tick: this.tick, id: this.id, A: {} };
     for (const k of ['type', 'proprio', 'salle', 'sante', 'filon', 'marque', 'vu', 'bloc', 'stock', 'limaces']) o.A[k] = b(this[k]);
     o.ents = this.ents.map(c => { const r = { ...c }; delete r.chemin; delete r.tache; return r; }); o.objets = this.objets; o.portes = [...this.portes.values()]; o.pieges = [...this.pieges.values()];
-    o.dj = this.dj; o.main = this.main; o.entrees = this.entrees; o.gueules = this.gueules; o.drap = this.drap; o.vagues = this.vagues; o.vaguesTotal = this.vaguesTotal; o.garnisonTotal = this.garnisonTotal; o.stats = this.stats; o.niveau = this.niveau?.cle; o.obj = this.niveau?.objectifs?.map(x => !!x.fait); o.opts = this.opts; o.infini = this.infini; return o;
+    o.dj = this.dj; o.main = this.main; o.entrees = this.entrees; o.gueules = this.gueules; o.drap = this.drap; o.vagues = this.vagues; o.vaguesTotal = this.vaguesTotal; o.garnisonTotal = this.garnisonTotal; o.stats = this.stats; o.niveau = this.niveau?.cle; o.obj = this.niveau?.objectifs?.map(x => !!x.fait); o.opts = this.opts; o.infini = this.infini; o.diff = this.diff; return o;
   }
   static charger(o, niveau) {
     const m = new Monde(o.w, o.h, o.g), lire = (s, a) => { const x = atob(s), u = new Uint8Array(a.buffer); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); };
@@ -333,7 +334,7 @@ export class Monde {
     for (const c of o.ents) { c.tache = null; c.chemin = null; c.porteur = 0; if (c.etat === 'main') { c.etat = 'libre'; const d = o.dj[1].coeur; c.x = d.x + 1.9; c.y = d.y + 1.9; if (c.prison) { c.etat = 'prison'; } } else if (!['prison', 'ko', 'mission', 'garnison', 'fuit'].includes(c.etat)) c.etat = c.f === F.HEROS ? (c.garnison ? 'garnison' : 'mission') : 'libre'; c.lit = -1; m.ents.push(c); m.parId.set(c.id, c); }
     for (const x of m.objets) x.porteur = 0;
     for (const p of o.portes) m.portes.set(p.i, p); for (const p of o.pieges) m.pieges.set(p.i, p);
-    Object.assign(m, { dj: o.dj, entrees: o.entrees, gueules: o.gueules, drap: o.drap, vagues: o.vagues, vaguesTotal: o.vaguesTotal, garnisonTotal: o.garnisonTotal, stats: o.stats, opts: o.opts, infini: o.infini, main: [], niveau });
+    Object.assign(m, { dj: o.dj, entrees: o.entrees, gueules: o.gueules, drap: o.drap, vagues: o.vagues, vaguesTotal: o.vaguesTotal, garnisonTotal: o.garnisonTotal, stats: o.stats, opts: o.opts, infini: o.infini, diff: o.diff || 1, main: [], niveau });
     niveau?.objectifs?.forEach((x, i) => { x.fait = o.obj?.[i]; }); m.recalculerSalles(); m.ver = 2; m.verTuiles.fill(2); return m;
   }
 }

@@ -43,7 +43,7 @@ export function suivre(m, c, dt) {
 function frapperPorte(m, c, p, dt) {
   tourner(c, m.cx(p.i), m.cy(p.i)); if (vitesse(m, c) === 0) return; const d = def(c);
   if (c.cd <= 0) {
-    c.cd = d.cad; c.coup = m.t; const n = d.att * multAtt(c.niv) * .8; p.pv -= n; m.emet('coupPorte', { i: p.i, cle: p.cle });
+    c.cd = d.cad; c.coup = m.t; const n = d.att * multAtt(c.niv) * (c.dur || 1) * .8; p.pv -= n; m.emet('coupPorte', { i: p.i, cle: p.cle });
     if (MACHINES[p.cle].foudre) blesser(m, c, MACHINES[p.cle].foudre, { f: p.f });
     if (p.pv <= 0) { m.portes.delete(p.i); m.touche(p.i); m.emet('porteCassee', { i: p.i, f: p.f, cle: p.cle }); }
   }
@@ -86,7 +86,7 @@ export function combat(m, c, dt) { // renvoie false quand le combat est terminé
     if (vitesse(m, c) > 0) {
       if (c.cds <= 0 && d.special && c.niv >= SPECIAUX[d.special].niv && special(m, c, e)) { c.cds = SPECIAUX[d.special].cd; c.coup = m.t; }
       else if (c.cd <= 0) {
-        c.cd = d.cad / (c.effets.hate > 0 ? 1.5 : 1) / (c.effets.cri > 0 ? 1.25 : 1); c.coup = m.t; const n = d.att * multAtt(c.niv) * (c.effets.cri > 0 ? 1.25 : 1) * (c.humeur > 85 ? 1.1 : 1);
+        c.cd = d.cad / (c.effets.hate > 0 ? 1.5 : 1) / (c.effets.cri > 0 ? 1.25 : 1); c.coup = m.t; const n = d.att * multAtt(c.niv) * (c.dur || 1) * (c.effets.cri > 0 ? 1.25 : 1) * (c.humeur > 85 ? 1.1 : 1);
         if (d.proj) { m.projs.push({ id: m.id++, k: d.proj, x: c.x, y: c.y, cible: e.id, tx: e.x, ty: e.y, v: d.proj === 'carreau' ? 11 : 7.5, n, src: c.id, f: c.f }); m.emet('tir', { k: d.proj, x: c.x, y: c.y }); }
         else { m.emet('coup', { id: c.id, x: e.x, y: e.y, k: c.k }); blesser(m, e, n, c); if (d.special === 'drain') soigner(m, c, n * .3); }
         if (c.f === 1 || c.f === 2) m.gagnerXp(c, 2);
@@ -106,7 +106,7 @@ export function pousser(m, c, nx, ny, max) {
 }
 const autour = (m, c, r, fn) => { for (const e of [...m.ents]) if (e !== c && !e.mort && dist(c, e) <= r) fn(e); };
 function special(m, c, e) {
-  const d = def(c), s = d.special, n = d.att * multAtt(c.niv); let ok = true;
+  const d = def(c), s = d.special, n = d.att * multAtt(c.niv) * (c.dur || 1); let ok = true;
   switch (s) {
     case 'cri': autour(m, c, 4, a => { if (a.f === c.f && !a.prison) a.effets.cri = 7; }); c.effets.cri = 7; break;
     case 'eclat': autour(m, e, 1.6, a => { if (hostile(c, a)) blesser(m, a, n * .9, c); }); blesser(m, e, n * 1.2, c); m.emet('explosion', { x: e.x, y: e.y, r: 1.6, k: 'feu' }); break;
@@ -263,7 +263,7 @@ function litOk(m, c) { return litPour(m, c) >= 0; }
 export function assautCoeur(m, c, dt) {
   const h = m.dj[c.cf]?.coeur, d = def(c); if (!h || h.pv <= 0) { c.etat = c.f === F.HEROS ? 'mission' : 'libre'; c.t = 0; return; }
   const D = Math.hypot(h.x - c.x, h.y - c.y);
-  if (D < 1.75 + Math.max(.35, d.por * .7)) { tourner(c, h.x, h.y); c.chemin = null; ecarter(m, c, dt); if (c.cd <= 0 && vitesse(m, c) > 0) { c.cd = d.cad; c.coup = m.t; if (d.proj) m.emet('tir', { k: d.proj, x: c.x, y: c.y }); m.frapperCoeur(c.cf, d.att * multAtt(c.niv) * .7, c); if (m.dj[c.cf]) alerter(m, c.cf, h.x + (c.x - h.x) * 1.15, h.y + (c.y - h.y) * 1.15); } return; }
+  if (D < 1.75 + Math.max(.35, d.por * .7)) { tourner(c, h.x, h.y); c.chemin = null; ecarter(m, c, dt); if (c.cd <= 0 && vitesse(m, c) > 0) { c.cd = d.cad; c.coup = m.t; if (d.proj) m.emet('tir', { k: d.proj, x: c.x, y: c.y }); m.frapperCoeur(c.cf, d.att * multAtt(c.niv) * (c.dur || 1) * .7, c); if (m.dj[c.cf]) alerter(m, c.cf, h.x + (c.x - h.x) * 1.15, h.y + (c.y - h.y) * 1.15); } return; }
   if (!c.chemin) { let b = null; for (let k = 0; k < 16; k++) { const a = Math.atan2(c.y - h.y, c.x - h.x) + (k % 2 ? 1 : -1) * k * .2, x = h.x + Math.cos(a) * 2, y = h.y + Math.sin(a) * 2; if (m.dans(x, y) && !m.bloc[m.idx(x, y)] && aller(m, c, x, y, { perce: true })) { b = 1; break; } } if (!b) { c.etat = c.f === F.HEROS ? 'mission' : 'libre'; c.t = 1; return; } }
   if (suivre(m, c, dt) !== 0) c.chemin = null;
 }
@@ -278,6 +278,6 @@ function prisonnier(m, c, dt) {
   if (m.proprio[i] !== c.prison || (s !== 10 && s !== 11)) { c.prison = 0; c.etat = c.f === F.HEROS ? 'mission' : 'libre'; c.t = 0; m.emet('evasion', { id: c.id, nom: c.nom, x: c.x, y: c.y }); return; }
   if (!m.occup[i]) occuper(m, c, i);
   if (s === 11) { c.persuade = (c.persuade || 0) + 1.5 * (m.compo(i)?.eff || 1) * dt; c.pv = Math.max(1, c.pv - .2 * dt); if (m.tick % 22 === c.id % 22) m.emet('chatouille', { id: c.id, x: c.x, y: c.y });
-    if (c.persuade >= 70 + 22 * c.niv) { liberer(m, c); c.f = c.prison; c.prison = 0; c.etat = 'libre'; c.t = 0; c.pv = c.pvMax * .7; c.humeur = 70; c.du = 0; c.faim = 40; c.garnison = 0; c.poste = null; c.lit = -1; m.stats.convertis++; m.emet('converti', { id: c.id, k: c.k, nom: c.nom, x: c.x, y: c.y }); } return; }
+    if (c.persuade >= 70 + 22 * c.niv) { liberer(m, c); c.f = c.prison; c.prison = 0; c.etat = 'libre'; c.t = 0; c.pvMax = Math.round(c.pvMax / (c.dur || 1)); c.dur = 1; c.pv = c.pvMax * .7; c.humeur = 70; c.du = 0; c.faim = 40; c.garnison = 0; c.poste = null; c.lit = -1; m.stats.convertis++; m.emet('converti', { id: c.id, k: c.k, nom: c.nom, x: c.x, y: c.y }); } return; }
   c.pv -= .9 * dt; if (c.pv <= 0) { liberer(m, c); const { x, y, niv, nom, f } = c; m.retirer(c); m.emet('mort', { id: c.id, k: c.k, f, x, y, nom, prison: 1 }); const o = m.creer('osselet', c.prison, x, y, Math.max(1, niv)); o.nom = 'Feu ' + nom; m.stats.squelettes++; m.emet('osselet', { id: o.id, x, y, nom }); }
 }

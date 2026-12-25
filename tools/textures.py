@@ -64,7 +64,7 @@ d1,d2,i,r=voronoi(5,121,.45); b=ss(.05,.3,d2-d1); h=.25+.5*b+.03*b3; c=mix(C('#2
 # oubliettes : dalles humides et grille
 b,r=briques(3,3,131,.03,.5,.08); h=.3+.35*b+.04*b2; c=mix(C('#1c201e')*np.ones((N,N,3)),C('#5a655e')*(.7+.5*r)[...,None],b); mo=ss(.5,1.5,bruit(4,1.7,133)); c=mix(c,C('#4a6a3a'),mo*.6); g=np.minimum(np.abs((X*7)%1-.5),np.abs((Y*7)%1-.5)); da=(np.abs(X-.5)<.2)&(np.abs(Y-.5)<.2); h=np.where(da,.15+.5*(g<.12),h); c=np.where(da[...,None],np.where((g<.12)[...,None],C('#59606a'),C('#0a0c0c')),c); couche('oubliettes',h,fin(c),1.1)
 # persuasion : damier capitonné
-q=((np.floor(X*4)+np.floor(Y*4))%2); u=(X*4)%1; v=(Y*4)%1; e=np.minimum(np.minimum(u,1-u),np.minimum(v,1-v)); h=.3+.4*ss(0,.2,e)+.02*b3; c=np.where(q[...,None]>0,C('#a03a80'),C('#e6cfe0')*.8); bo=ss(.1,.06,np.hypot(u-.5,v-.5)); c=mix(c*np.ones((N,N,3)),C('#d1a850'),bo); couche('persuasion',h,fin(c),.8)
+q=((np.floor(X*4)+np.floor(Y*4))%2); u=(X*4)%1; v=(Y*4)%1; e=np.minimum(np.minimum(u,1-u),np.minimum(v,1-v)); h=.3+.4*ss(0,.2,e)+.02*b3; c=np.where(q[...,None]>0,C('#7d2c63'),C('#b98fae')*.72); bo=ss(.1,.06,np.hypot(u-.5,v-.5)); c=mix(c*np.ones((N,N,3)),C('#d1a850'),bo); couche('persuasion',h,fin(c),.8)
 # fosse
 h,c=terre(141,'#3f3a2c','#4d4a36','#d8ceb0',8,.9); couche('fosse',h,c,1.1)
 # autel : mosaïque rayonnante

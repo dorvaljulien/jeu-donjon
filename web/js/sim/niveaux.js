@@ -10,8 +10,8 @@ const H = (k, n, niv = 1) => Array.from({ length: n }, () => [k, niv]);
 export const NIVEAUX = [
 { cle: 'n1', nom: 'Un bon trou pour commencer', lieu: 'Terrier-sur-Mousse', par: 720, brief: ["La Chancellerie des Bas-Fonds vous confie une concession : une Chaudière d'occasion, quatre Larbins et un terrain sans fenêtres.", "Creusez, logez quelques monstres, puis recevez comme il se doit les jeunes gens qui viendront vous libérer du mal."],
   creatures: C1, objectifs: [{ type: 'salle', salle: 'coffre', n: 6, txt: 'Bâtir un Coffre-fort de 6 cases' }, { type: 'gueule', n: 1, txt: 'Revendiquer la Gueule' }, { type: 'pop', n: 4, txt: 'Loger 4 monstres' }, { type: 'vagues', txt: 'Éconduire les stagiaires' }],
-  carte() { const c = new Carte(32, 28, 11); c.coeur(1, 15, 14, { or: 1400, braise: 300 }); c.tache(20, 9, 1.8, T.OR, .3).tache(9, 19, 1.6, T.OR, .3).tache(25, 20, 1.5, T.OR); c.gueule(8, 9); c.ligne([[9, 10], [10, 11]], T.SOL); c.tache(24, 13, 1.7, T.EAU).tache(6, 24, 1.8, T.ROC).tache(28, 6, 1.4, T.ROC); c.entree(28, 24); c.ligne([[28, 23], [28, 20], [22, 20]], T.SOL); return fin(c, { salles: S1, sorts: ['larbin'], pop: 8 }); },
-  suite(m) { if (pop(m) >= 4 && !m.drap.v1) { m.drap.v1 = 1; m.vagues.push({ t: 45, de: 0, heros: H('stagiaire', 2) }, { t: 60, de: 0, heros: H('stagiaire', 3) }); m.vaguesTotal = 2; } if (!m.drap.v1) m.vaguesTotal = 3; },
+  carte() { const c = new Carte(32, 28, 11); c.coeur(1, 15, 14, { or: 1400, braise: 300 }); c.tache(20, 9, 1.8, T.OR, .3).tache(9, 19, 1.6, T.OR, .3).tache(25, 20, 1.5, T.OR); c.gueule(8, 9); c.ligne([[9, 10], [10, 11]], T.SOL); c.tache(24, 13, 1.7, T.EAU).tache(6, 24, 1.8, T.ROC).tache(28, 6, 1.4, T.ROC); c.entree(28, 24); c.ligne([[28, 23], [28, 20], [22, 20]], T.SOL); c.m.drap.vaguesAVenir = 1; return fin(c, { salles: S1, sorts: ['larbin'], pop: 8 }); },
+  suite(m) { if (pop(m) >= 4 && !m.drap.v1) { m.drap.v1 = 1; m.drap.vaguesAVenir = 0; m.vagues.push({ t: 45, de: 0, heros: H('stagiaire', 2) }, { t: 60, de: 0, heros: H('stagiaire', 3) }); m.vaguesTotal = 2; } },
   conseils: [
     [m => m.t > 1, "Bienvenue, Régisseur. Je suis Maître Fiel, votre greffier : je note tout, surtout vos erreurs. Glissez un doigt pour vous déplacer, pincez pour zoomer."],
     [m => m.t > 9, "Touchez les blocs de terre, à droite et à gauche de la Chaudière, pour les marquer. Vos Larbins creuseront sans poser de questions. Dégagez une pièce de 3 cases sur 3.", 'creuser'],
@@ -83,7 +83,8 @@ export const NIVEAUX = [
 NIVEAUX.forEach((n, i) => n.num = i + 1);
 
 function script(L) { return m => { if (L.suite) L.suite(m); const d = m.drap; d.cons = d.cons || 0; const c = L.conseils?.[d.cons]; if (c && m.t > (d.consT || 0) && c[0](m)) { d.cons++; d.consT = m.t + 9; m.emet('dit', { txt: c[1], montre: c[2] }); } }; }
-export function ouvrirNiveau(cle) { const L = NIVEAUX.find(n => n.cle === cle), m = L.carte(); m.niveau = preparer(L); m.niveau.objectifs.forEach(o => o.fait = false); return m; }
+export const DURETE = { n1: .8, n2: 1.1, n3: 1.35, n4: 1.45, n5: 1.35, n6: 1.55, n7: 1.35, n8: 1.75, n9: 1.65, n10: 1.7 };
+export function ouvrirNiveau(cle, diff = 1) { const L = NIVEAUX.find(n => n.cle === cle), m = L.carte(); m.durcir((globalThis.process?.env?.DUR ? +process.env.DUR : DURETE[cle]) * diff); m.niveau = preparer(L); m.niveau.objectifs.forEach(o => o.fait = false); return m; }
 export function preparer(L) { return { ...L, objectifs: L.objectifs.map(o => ({ ...o })), script: script(L) }; }
 
 // ---------------------------------------------------------------- bac à sable
@@ -94,7 +95,7 @@ export const OPTIONS = {
 export function ouvrirBac(o) { // o : valeurs choisies + graine
   const { c, cx, cy, rx, ry } = carteAleatoire({ graine: o.graine, taille: o.taille, or: o.or, rival: o.rival > 0 }), m = c.m, d = c.coeur(F.JOUEUR, cx, cy, { or: o.bourse, braise: 800, pv: 1800 }); d.reserveMax = Math.max(1500, o.bourse); d.popMax = 30;
   const tout = d => { d.salles = Object.keys(SALLES).filter(k => !SALLES[k].fixe); d.sorts = Object.keys(SORTS); d.machines = Object.keys(MACHINES); }; if (o.depart) tout(d); else { d.salles = [...S1, 'archives']; d.sorts = ['larbin']; d.machines = ['pics', 'bois']; d.recherche = ['salle:cogne', 'sort:soin', 'salle:garde', 'salle:atelier', 'sort:eclair', 'machine:alarme', 'salle:oubliettes', 'sort:ralliement', 'salle:pont', 'machine:ressort', 'sort:oeil', 'machine:fer', 'salle:persuasion', 'machine:gaz', 'salle:tripot', 'sort:celerite', 'machine:crachefeu', 'salle:fosse', 'machine:gel', 'salle:autel', 'sort:terreur', 'machine:rocher', 'machine:secrete', 'machine:runique', 'machine:foudre', 'sort:huissier']; }
-  if (o.rival) { const r = c.coeur(F.RIVAL, rx, ry, { or: o.rival > 1 ? 5000 : 2500, pv: 1800 }); tout(r); r.popMax = o.rival > 1 ? 20 : 12; initRival(m, o.rival > 1 ? { attaque: 420, periode: 220, force: 6, vit: 1.6 } : { attaque: 620, periode: 320, force: 4 }); }
+  if (o.rival) { m.diff = o.rival > 1 ? 1.25 : 1; const r = c.coeur(F.RIVAL, rx, ry, { or: o.rival > 1 ? 5000 : 2500, pv: 1800 }); tout(r); r.popMax = o.rival > 1 ? 20 : 12; initRival(m, o.rival > 1 ? { attaque: 420, periode: 220, force: 6, vit: 1.6 } : { attaque: 620, periode: 320, force: 4 }); }
   m.infini = { freq: o.heros, budget: o.force, n: 0 }; m.opts = o; m.vagues = o.heros ? [{ t: 200, heros: [['stagiaire', 1], ['stagiaire', 1]] }] : []; m.niveau = niveauBac(o); return m;
 }
 export function niveauBac(o) { const L = { cle: 'bac', nom: 'Bac à sable', lieu: 'Parcelle n° ' + o.graine, objectifs: o.rival ? [{ type: 'rival', txt: 'Éteindre la Chaudière du voisin' }] : [], conseils: [[m => m.t > 1, "Aucun objectif, aucune surveillance, aucun témoin. La Chancellerie appelle cela « l'autonomie »."]], victoire: "Le voisin a déménagé, en plusieurs morceaux." }; L.script = script(L); return L; }

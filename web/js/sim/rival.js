@@ -11,7 +11,7 @@ function jouer(m, f, dt) {
   if (m.larbins(f).length < 5 && d.braise > m.coutSort(f, 'larbin')) m.lancer(f, 'larbin', cx + 2.5, cy + .5);
   // pièces rectangulaires autour du cœur, choisies dans la terre
   if (ia.piece) { const p = ia.piece; if (p.cases.every(i => !m.solide(i) && m.proprio[i] === f)) { if (m.orTotal(f) > SALLES[p.cle].cout * p.cases.length + 100) { m.batir(f, p.cle, p.cases); ia.piece = null; ia.etape++; } } else { for (const i of [...p.cases, ...p.acces]) if (m.solide(i)) m.marquer(f, i); if (++p.age > 120) ia.piece = null; } }
-  else if (ia.etape < PLAN.length) ia.piece = choisir(m, f, PLAN[ia.etape], cx, cy);
+  else if (ia.etape < (ia.plan || PLAN).length) ia.piece = choisir(m, f, (ia.plan || PLAN)[ia.etape], cx, cy);
   else if (m.monstres(f).length + 1 >= m.cases(f, 'dortoir')) ia.piece = choisir(m, f, 'dortoir', cx, cy);
   // or
   if (m.orTotal(f) < 2500 && m.tick % 50 < 25) { let b = -1, bd = 26; for (let i = 0; i < m.n; i++) if ((m.type[i] === T.OR || m.type[i] === T.GEMME) && !(m.marque[i] & bit)) { const D = Math.abs(i % m.w - cx) + Math.abs((i / m.w | 0) - cy); if (D < bd) { bd = D; b = i; } } let n = 0; for (let i = 0; i < m.n; i++) if (m.marque[i] & bit && m.type[i] === T.OR) n++; if (b >= 0 && n < 5) tunnel(m, f, b, cx, cy); }
