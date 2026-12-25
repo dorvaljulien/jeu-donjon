@@ -51,9 +51,9 @@ p=(X*5)%1; pid=np.floor(X*5).astype(int); rr=np.random.default_rng(3).random(5)[
 # limacière : mousse et boue
 h=.4+.16*bruit(5,1.6,101)+.08*b3+.05*gr*.5; t=ss(-.3,.7,bruit(3,1.7,102)); c=mix(C('#5a4a2c')*np.ones((N,N,3)),C('#6f8a34'),t); c=mix(c,C('#a5bf4a'),t*ss(.6,1.6,b3)*.7); couche('limaciere',h+.15*t,c*(1+.12*b4)[...,None],1)
 # cogne : sable, cercle peint, bord de bois
-h=.45+.05*b2+.05*b3; c=C('#b08a5a')*(1+.07*b2+.05*b4)[...,None]; b,r=briques(4,4,111,.02,.5,.05); an=ss(.02,.0,np.abs(R-.36)-.03); c=mix(c,C('#b0402a'),an*(.65+.35*(b4>-1))); h+=an*.05; e=np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y)); bo=ss(.05,.04,e); h=h+bo*.3; c=mix(c,C('#6a4428'),bo); couche('cogne',h,c,.9)
+h=.45+.05*b2+.05*b3; c=C('#b08a5a')*(1+.07*b2+.05*b4)[...,None]; b,r=briques(4,4,111,.02,.5,.05); an=ss(.02,.0,np.abs(R-.36)-.03); c=mix(c,C('#b0402a'),an*(.65+.35*(b4>-1))); h+=an*.05; e=np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y)); couche('cogne',h,c,.9)
 # archives : tapis à motifs
-e=np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y)); u=(X*4)%1-.5; v=(Y*4)%1-.5; mo=ss(.02,.0,np.abs(np.abs(u)+np.abs(v)-.3)-.04); c=mix(C('#33346e')*np.ones((N,N,3)),C('#5a5cb0'),mo); fr=ss(.02,.0,np.abs(e-.07)-.018); c=mix(c,C('#d1a850'),fr); tr=np.sin(X*N*np.pi/2)*np.sin(Y*N*np.pi/2); h=.45+.03*tr+.05*mo+.06*fr+.03*b2; couche('archives',h,fin(c,.05),.7)
+e=np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y)); u=(X*4)%1-.5; v=(Y*4)%1-.5; mo=ss(.02,.0,np.abs(np.abs(u)+np.abs(v)-.3)-.04); c=mix(C('#33346e')*np.ones((N,N,3)),C('#5a5cb0'),mo); fr=ss(.02,.0,np.abs(e-.07)-.018); tr=np.sin(X*N*np.pi/2)*np.sin(Y*N*np.pi/2); h=.45+.03*tr+.05*mo+.03*b2; couche('archives',h,fin(c,.05),.7)
 # atelier : tôles rivetées
 u=(X*2)%1; v=(Y*2)%1; e=np.minimum(np.minimum(u,1-u),np.minimum(v,1-v)); h=.3+.35*ss(.02,.05,e)+.02*b3; c=mix(C('#22262c')*np.ones((N,N,3)),C('#6a7078')*(1+.08*b1)[...,None],ss(.02,.05,e)); ri=np.zeros((N,N)); 
 for a in(.13,.87):
@@ -70,12 +70,13 @@ h,c=terre(141,'#3f3a2c','#4d4a36','#d8ceb0',8,.9); couche('fosse',h,c,1.1)
 # autel : mosaïque rayonnante
 s=np.floor((A/np.pi+1)*8); k=np.floor(R*9); z=((s+k)%2); ea=np.abs(((A/np.pi+1)*8)%1-.5); er=np.abs((R*9)%1-.5); e=np.minimum(.5-ea,.5-er); h=.35+.3*ss(.03,.12,e)+.03*b3; c=np.where(z[...,None]>0,C('#5a2f8a'),C('#2e2440')); c=mix(c*np.ones((N,N,3)),C('#c9a24a'),1-ss(.02,.09,e)); c=mix(c,C('#b06aff'),ss(.08,.05,R)); couche('autel',h,fin(c),.8)
 # tripot : tapis vert à piques et cœurs
-u=(X*3)%1-.5; v=(Y*3)%1-.5; q=((np.floor(X*3)+np.floor(Y*3))%2); lo=ss(.0,.03,.24-np.abs(u)-np.abs(v)); h=.45+.04*lo+.03*tr; c=mix(C('#1f6a4c')*np.ones((N,N,3)),np.where(q[...,None]>0,C('#c23a3a'),C('#123a2c')),lo); fr=ss(.02,.0,np.abs(np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y))-.05)-.015); c=mix(c,C('#d1a850'),fr); couche('tripot',h,fin(c,.05),.7)
+u=(X*3)%1-.5; v=(Y*3)%1-.5; q=((np.floor(X*3)+np.floor(Y*3))%2); lo=ss(.0,.03,.24-np.abs(u)-np.abs(v)); h=.45+.04*lo+.03*tr; c=mix(C('#1f6a4c')*np.ones((N,N,3)),np.where(q[...,None]>0,C('#c23a3a'),C('#123a2c')),lo); fr=ss(.02,.0,np.abs(np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y))-.05)-.015); couche('tripot',h,fin(c,.05),.7)
 # pont : planches
 p=(Y*6)%1; pid=np.floor(Y*6).astype(int); rr=np.random.default_rng(8).random(6)[pid]; e=np.minimum(p,1-p); fb=fibre.T; h=.2+.5*ss(.03,.12,e)+.05*fb; c=C('#8a643e')*(.7+.5*rr)[...,None]*(1+.13*fb)[...,None]; c=mix(c,C('#170e08'),1-ss(.03,.09,e)); cl=ss(.022,.014,np.hypot(np.minimum(np.abs(X-.1),np.abs(X-.9)),(p-.5)/6)); c=mix(c,C('#2a2a30'),cl); h+=cl*.15; couche('pont',h,fin(c),1)
 # mur des héros : pierre blanche, liseré bleu
 b,r=briques(2,4,151,.03,.5,.08); h=.3+.42*b+.03*b3; c=mix(C('#7a7a80')*np.ones((N,N,3)),C('#d8d2c2')*(.85+.22*r)[...,None],b); ban=ss(.13,.12,Y)*ss(.05,.06,Y); c=mix(c,C('#2f62b8'),ban); h+=ban*.15; couche('murheros',h,fin(c,.04),1)
 b,r=briques(2,2,161,.02,0,.06); h=.4+.3*b+.02*b3; q=((np.floor(X*2)+np.floor(Y*2))%2); c=mix(C('#6a6a70')*np.ones((N,N,3)),np.where(q[...,None]>0,C('#cfc8b8'),C('#8f98ac')),b); couche('solheros',h,fin(c,.05),.8)
+e=np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y)); ca=ss(.02,.035,e)*ss(.15,.135,e); h=.35+.3*ca+.04*b2+.03*b3; c=mix(C('#453a46')*(1+.12*b1)[...,None],C('#7d6d74')*np.ones((N,N,3)),ca); couche('hautmur',h,fin(c),1)
 K=6; n=len(L); rows=-(-n//K); a=np.zeros((rows*N,K*N,3)); r=a.copy()
 for i,(nom,c,m) in enumerate(L): y,x=divmod(i,K); a[y*N:(y+1)*N,x*N:(x+1)*N]=c; r[y*N:(y+1)*N,x*N:(x+1)*N]=m
 f=lambda z:Image.fromarray((np.clip(z,0,1)*255+.5).astype(np.uint8)); f(a).save('web/assets/sols.webp',quality=86,method=4); f(r).save('web/assets/reliefs.webp',quality=88,method=4); f(a).resize((K*220,rows*220)).save('.lab/t.png'); print([x[0] for x in L],rows)

@@ -1,0 +1,72 @@
+// Mobilier des salles, torches, or, limaces, pièges, portes, et sources de lumière associées.
+import * as THREE from '../../vendor/three.module.js';
+import { T, F, PIEGES } from '../sim/data.js';
+import { MODELES } from './modeles.js';
+import { matDecor } from './materiaux.js';
+import { Squelette } from './acteurs.js';
+const PI = Math.PI, H = PI / 2, ha = (i, k = 0) => { let n = Math.imul(i + 1 + k * 7919, 374761393); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967295; };
+export const COUL = { 0: [.6, .5, .4], 1: [1.0, .56, .22], 2: [.35, .95, .5], 3: [.75, .85, 1.1] };
+export class Decor {
+  constructor(m, scene) { this.m = m; this.scene = scene; this.lots = {}; this.sources = []; this.flammes = []; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.portes = new Map(); this.fixes = []; }
+  lot(nom) { let l = this.lots[nom]; if (!l) { const M = MODELES[nom], mat = matDecor(); mat.uniforms.ech.value = M.ech; const cap = 32; l = this.lots[nom] = { nom, M, mat, cap, n: 0, me: null }; this.creer(l); } return l; }
+  creer(l) { const a = l.me; l.me = new THREE.InstancedMesh(l.M.geo, l.mat, l.cap); l.me.frustumCulled = false; if (a) { l.me.instanceMatrix.array.set(a.instanceMatrix.array); this.scene.remove(a); a.dispose(); } this.scene.add(l.me); }
+  mettre(nom, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, sy = s) { const l = this.lot(nom); if (l.n >= l.cap) { l.cap *= 2; this.creer(l); } this.E.set(rx, ry, rz, 'YXZ'); this.Q.setFromEuler(this.E); this.V.set(x, y, z); this.S.set(s, sy, s); this.M.compose(this.V, this.Q, this.S); this.M.toArray(l.me.instanceMatrix.array, l.n++ * 16); }
+  // Tout ce qui ne bouge pas : appelé quand le terrain change
+  reconstruire() {
+    const m = this.m, w = m.w; this.fixes = []; this.sources = []; this.flammes = []; const F_ = this.fixes, add = (...a) => F_.push(a), lum = (x, y, r, c, k = 1) => this.sources.push({ x, y, r, c: c.map(v => v * k) }), fl = (x, y, z, s = 1, c = 0) => this.flammes.push([x, y, z, s, c]);
+    const vu = i => m.vu[i] > 0, plein = i => m.solide(i);
+    for (let i = 0; i < m.n; i++) {
+      if (!vu(i)) continue; const x = m.cx(i), y = m.cy(i), t = m.type[i], f = m.proprio[i], s = m.salle[i], ax = i % w, ay = i / w | 0;
+      if (t === T.GEMME) { if (m.voisins4(i).some(j => vu(j) && !plein(j))) lum(x, y, 3.2, [1, .35, 1.1], .7); add('gemme', x, .95, y, ha(i) * 6, .8); continue; }
+      if (t === T.LAVE && s !== 15) { if ((ax + ay * 2) % 3 === 0) lum(x, y, 4, [1.5, .5, .12], .8); continue; }
+      if (t === T.EAU && s !== 15) { if ((ax + ay * 2) % 5 === 0) lum(x, y, 3.2, [.12, .4, .5], .45); continue; }
+      if (plein(i)) continue;
+      const mur = []; for (const [dx, dz, a] of [[0, -1, 0], [1, 0, -H], [0, 1, PI], [-1, 0, H]]) { const j = i + dx + dz * w; if (plein(j) && vu(j)) mur.push([dx, dz, a, m.proprio[j] === f && f > 0]); }
+      const porte = m.portes.has(i), pave = (ax + ay) % 2 === 0;
+      if (f && !porte) for (const [dx, dz, a, r] of mur) if (r && (dx ? ay : ax) % 4 === 1 && !(s === 1 || s === 2) && ha(i, 5) < .93) { add('torche', x + dx * .47, .52, y + dz * .47, a, 1.15); lum(x + dx * .3, y + dz * .3, 4.6, COUL[f], .95); fl(x + dx * .33, .83, y + dz * .33, 1, f); break; }
+      if (!f && !s) { const h = ha(i, 1); if (h < .045) { add('champi', x + ha(i, 2) * .5 - .25, 0, y + ha(i, 3) * .5 - .25, h * 90, .9); lum(x, y, 2.6, [.15, .75, .85], .55); } else if (h < .075) add('ossements', x + .1, .02, y, h * 200, .8); else if (h < .15 && mur.length) add('stalag', x + mur[0][0] * .3, -.03, y + mur[0][1] * .3, h * 99, .7 + ha(i, 4) * .6); continue; }
+      const dos = mur[0];
+      switch (s) {
+        case 4: ha(i, 8) < .5 ? add('lit', x, 0, y, dos ? dos[2] : 0, .98) : add('nid', x, 0, y, ha(i) * 6, 1.05); break;
+        case 5: { for (const [dx, dz, a] of [[0, -1, 0], [1, 0, H], [0, 1, 0], [-1, 0, H]]) { const j = i + dx + dz * w; if (m.salle[j] !== 5 && !plein(j) && ha(i, 3 + dx + dz * 2) < .7) add('cloture', x + dx * .46, 0, y + dz * .46, a, 1); } if (ha(i, 1) < .3) { add('champi', x + .28, 0, y - .25, i, .7); lum(x, y, 2.6, [.25, .7, .35], .6); } break; }
+        case 6: if (pave) add('mannequin', x, 0, y - .24, 0, 1); break;
+        case 7: if (pave) { add('pupitre', x, 0, y - .2, PI, 1); lum(x, y, 2.6, [.95, .65, .35], .5); fl(x - .27, .55, y - .08, .4, 1); } else if (dos) add('etagere', x + dos[0] * .36, 0, y + dos[1] * .36, dos[2], .92); break;
+        case 8: if (pave) add('enclume', x, 0, y - .2, .3, 1); else if (dos && ha(i, 2) < .6) { add('fourneau', x + dos[0] * .15, 0, y + dos[1] * .15, dos[2], .9); lum(x - dos[0] * .3, y - dos[1] * .3, 3.6, [1.4, .55, .15], .8); fl(x + dos[0] * .15, 1.15, y + dos[1] * .1, .7, 1); } break;
+        case 9: if (dos && ha(i, 2) < .7) add('ratelier', x + dos[0] * .36, 0, y + dos[1] * .36, dos[2], .9); else if (ha(i, 4) < .3) { add('brasero', x + .25, 0, y - .25, 0, .9); fl(x + .25, .58, y - .25, 1.3, f); lum(x, y, 4, COUL[f], .7); } break;
+        case 10: pave ? add('cage', x, 0, y, 0, 1.02) : add('pilori', x + .22, 0, y - .3, .2, .8); if (ha(i, 1) < .35) lum(x, y, 2.6, [.4, .7, .45], .45); break;
+        case 11: if (!pave) add('fauteuil', x, 0, y - .15, 0, 1); else if (ha(i, 1) < .5) { add('brasero', x + .3, 0, y - .3, 0, .6); lum(x, y, 3, [1.2, .35, .8], .6); fl(x + .3, .38, y - .3, .8, 4); } break;
+        case 12: pave ? add('tombe', x, 0, y, ha(i) * .3 - .15, 1) : add('ossements', x, .02, y, ha(i) * 6, .9); if (ha(i, 1) < .3) lum(x, y, 3, [.3, .75, .5], .5); break;
+        case 14: if (pave) { add('table', x, 0, y - .12, ha(i) * 6, .95); lum(x, y, 2.8, [.9, .75, .35], .45); } break;
+      }
+    }
+    for (const c of m.compos) { if (!c.cases.some(i => vu(i))) continue;
+      if (c.type === 13) { let b = c.cases[0], bd = 1e9; for (const i of c.cases) { const d = Math.hypot(m.cx(i) - c.x, m.cy(i) - c.y); if (d < bd) { bd = d; b = i; } } add('idole', m.cx(b), 0, m.cy(b) - .2, 0, 1.15); lum(m.cx(b), m.cy(b), 4.5, [.8, .35, 1.4], .8); }
+      if (c.type === 1) { lum(c.x, c.y + 1.9, 7.5, [1.5, .72, .25], 1.1); lum(c.x, c.y - 1.9, 5, COUL[c.f], .8); lum(c.x + 1.9, c.y, 4.5, COUL[c.f], .5); lum(c.x - 1.9, c.y, 4.5, COUL[c.f], .5); }
+    }
+    for (const g of m.gueules) if (m.vu[m.idx(g.x, g.y)]) lum(g.x, g.y, 5.5, [1.3, .38, .22], .95);
+    for (const e of m.entrees) if (m.vu[m.idx(e.x, e.y)]) { add('portail', e.x, 0, e.y, 0, .8); lum(e.x, e.y, 5, [.5, .8, 1.3], .9); }
+    return this.sources;
+  }
+  image(t, dt, cam) { // chaque image : pose tous les lots
+    const m = this.m; for (const n in this.lots) this.lots[n].n = 0; const loin = (x, y) => Math.abs(x - cam.x) > cam.r || Math.abs(y - cam.y) > cam.r;
+    for (const a of this.fixes) if (!loin(a[1], a[3])) this.mettre(...a);
+    for (const c of m.compos) {
+      if (c.type === 3) for (const i of c.cases) { const s = m.stock[i]; if (!s || !m.vu[i]) continue; const x = m.cx(i), y = m.cy(i); this.mettre(s < 70 ? 'or1' : s < 170 ? 'or2' : 'or3', x, .02, y, ha(i) * 6, .8 + .3 * ((s % 100) / 100)); }
+      if (c.type === 5) for (const i of c.cases) { if (!m.vu[i]) continue; const n = m.limaces[i]; for (let k = 0; k < 2; k++) { const q = Math.min(1, n - k); if (q <= .15) continue; const a = t * .12 * (k ? 1 : -1) + ha(i, k) * 6, x = m.cx(i) + Math.cos(a) * .27, y = m.cy(i) + Math.sin(a) * .27, o = Math.sin(t * 4 + i + k * 2); this.mettre('limace', x, 0, y, -a + (k ? 0 : PI), 1.15 * q, 0, 0, 1.15 * q * (1 + o * .1)); } }
+      if (c.type === 1) { const d = m.dj[c.f]; if (!d || !m.vu[m.idx(d.coeur.x + 1.8, d.coeur.y)]) continue; const q = d.coeur.pv / d.coeur.max, p = 1 + Math.sin(t * (2.2 + (1 - q) * 5)) * .018; if (d.coeur.pv > 0) this.mettre('chaudiere', d.coeur.x + (this.t0 && t - (d.coeur.vt || -9) < .25 ? Math.sin(t * 60) * .04 : 0), 0, d.coeur.y, 0, p, 0, 0, 2 - p); }
+    }
+    for (const g of m.gueules) if (m.vu[m.idx(g.x, g.y)]) this.mettre('gueule', g.x, 0, g.y, 0, 1 + Math.sin(t * 1.4) * .012);
+    for (const o of m.objets) { if (o.type === 'corps') continue; const v = m.vu[m.idx(o.x, o.y)]; if (v < 1) continue; if (o.type === 'or') this.mettre(o.n < 60 ? 'or1' : 'or2', o.x, .01, o.y, o.id, .75); else { const p = o.porteur && m.parId.get(o.porteur); this.mettre('caisse', p && p.portee ? p.vx ?? o.x : o.x, p && p.portee ? .55 : 0, p && p.portee ? p.vy ?? o.y : o.y, o.id, .8); } }
+    for (const p of m.pieges.values()) { if (!m.vu[p.i] || (p.f !== 1 && p.etat === 'pret' && p.tirs === 0 && !['alarme', 'crachefeu', 'foudre', 'gel'].includes(p.cle))) continue; const x = m.cx(p.i), y = m.cy(p.i); if (p.etat !== 'pret') { this.fantome('p_' + p.cle, x, y, 0); continue; } const d = m.t - (p.coup ?? -99); const vis = PIEGES[p.cle].cd > 0 ? p.cd / PIEGES[p.cle].cd : 0; if (p.cle === 'rocher' && vis > .1) { this.mettre('p_pics', x, -.05, y, 0, .7); continue; } const h = p.cle === 'ressort' && d < .4 ? .35 * (1 - d / .4) : 0; this.mettre('p_' + p.cle, x, h, y, p.cle === 'foudre' ? t : 0, 1); if (p.cle === 'pics' && d < .9) this.mettre('p_picsleves', x, .03, y, 0, 1, 0, 0, d < .12 ? d / .12 : 1 - (d - .12) / .78); }
+    for (const r of m.rochers) this.mettre('p_rocher', r.x, .02, r.y, Math.atan2(r.a, r.b), 1, r.t * 9 % (2 * PI));
+    for (const p of m.portes.values()) { if (!m.vu[p.i]) continue; const x = m.cx(p.i), y = m.cy(p.i); if (p.etat !== 'pret') { this.fantome('d_' + p.cle, x, y, p.axe ? H : 0); continue; } let o = this.portes.get(p) || 0, pres = false; for (const c of m.ents) if (c.f === p.f && !c.prison && c.etat !== 'main' && Math.abs(c.x - x) < .95 && Math.abs(c.y - y) < .95) { pres = true; break; } o += ((pres && !p.verrou ? 1 : 0) - o) * Math.min(1, dt * 8); this.portes.set(p, o); this.porte(p, x, y, o); }
+    for (const n in this.lots) { const l = this.lots[n]; l.me.count = l.n; l.me.visible = l.n > 0; l.me.instanceMatrix.needsUpdate = true; if (l.fan) l.fan.visible = false; }
+    if (this.fans) { for (const f of this.fans) f.v--; for (const f of this.fans) f.me.visible = f.v > 0; }
+  }
+  porte(p, x, y, o) { // portes : squelette à deux os -> deux maillages simples
+    const nom = 'd_' + p.cle; let l = (this.dp || (this.dp = new Map())).get(p); if (!l) { l = { gr: new THREE.Group() }; const g = this.couper(nom); l.gr.add(new THREE.Mesh(g.cadre, g.mat), l.b = new THREE.Group()); l.b.position.x = -.38; l.b.add(new THREE.Mesh(g.battant, g.mat)); l.b.children[0].position.x = .38; l.gr.position.set(x, 0, y); l.gr.rotation.y = p.axe ? H : 0; this.scene.add(l.gr); this.dp.set(p, l); } l.b.rotation.y = -o * 1.45; l.gr.visible = true;
+  }
+  purgerPortes() { if (this.dp) for (const [p, l] of this.dp) if (this.m.portes.get(p.i) !== p) { this.scene.remove(l.gr); this.dp.delete(p); } }
+  couper(nom) { const c = this.cp || (this.cp = {}); if (c[nom]) return c[nom]; const M = MODELES[nom], g = M.geo, si = g.getAttribute('skinIndex').array, sw = g.getAttribute('skinWeight').array, idx = g.index.array, A = [], B = []; for (let i = 0; i < idx.length; i += 3) { const v = idx[i]; let k = 0, w = 0; for (let q = 0; q < 4; q++) if (sw[v * 4 + q] > w) { w = sw[v * 4 + q]; k = si[v * 4 + q]; } (k ? B : A).push(idx[i], idx[i + 1], idx[i + 2]); } const f = l => { const q = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'color']) q.setAttribute(a, g.getAttribute(a)); q.setIndex(l); q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .5, 0), 3); return q; }; const mat = matDecor(); mat.uniforms.ech.value = M.ech; return c[nom] = { cadre: f(A), battant: f(B), mat }; }
+  fantome(nom, x, y, ry) { const F_ = this.fans || (this.fans = []); let f = F_.find(f => f.nom === nom && f.x === x && f.y === y); if (!f) { const mat = matDecor({ alpha: .45 }); mat.uniforms.ech.value = MODELES[nom].ech; mat.uniforms.teinte.value.set(.25, .7, 1, .6); f = { nom, x, y, me: new THREE.Mesh(MODELES[nom].geo, mat), v: 0 }; f.me.position.set(x, .01, y); f.me.rotation.y = ry; f.me.frustumCulled = false; this.scene.add(f.me); F_.push(f); } f.v = 2; }
+}
